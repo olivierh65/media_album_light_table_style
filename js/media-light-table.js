@@ -162,30 +162,82 @@
 (function ($, Drupal) {
   Drupal.behaviors.mediaLightTableFixedBar = {
     attach: function (context, settings) {
-      const content = document.querySelector('.light-table-content');
-      const bars = document.querySelectorAll('.draggable-flexgrid__group-info-action');
+      // Le conteneur est configurable par vue (media_drop_manage utilise
+      // "media-light-table-group", media_album_av_editor "light-table-content").
+      const containerClass =
+        settings?.dragtool?.lightTable?.container ?? "light-table-content";
+      const content = document.querySelector("." + containerClass);
+      const getBars = () =>
+        document.querySelectorAll(".draggable-flexgrid__group-info-action");
 
-      if (!content || !bars.length) return;
+      if (!getBars().length) return;
 
-      function syncWidth() {
-        const rect = content.getBoundingClientRect();
-        const scrollLeft = window.pageXOffset || document.documentElement.scrollLeft;
+      function getBaseTop() {
+        // Drupal Toolbar définit --drupal-displace-offset-top sur <html>/<body>
+        // après l'initialisation de la page. On la relit à chaque calcul.
+        let offset = parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--drupal-displace-offset-top",
+          ),
+        );
+        if (Number.isNaN(offset)) {
+          offset = parseFloat(
+            getComputedStyle(document.body).getPropertyValue(
+              "--drupal-displace-offset-top",
+            ),
+          );
+        }
+        return Number.isNaN(offset) ? 80 : offset;
+      }
 
-        bars.forEach(bar => {
-          // Utiliser les coordonnées viewport (pas de scroll offset)
-          // pour position: fixed, getBoundingClientRect est parfait
-          bar.style.left = Math.max(0, rect.left) + 'px';
-          bar.style.width = Math.min(rect.width, window.innerWidth - Math.max(0, rect.left)) + 'px';
-          bar.style.right = 'auto';
-          bar.style.boxSizing = 'border-box';
+      function syncBars() {
+        const bars = Array.from(getBars());
+        if (!bars.length) return;
+
+        const baseTop = getBaseTop();
+        const rect = content ? content.getBoundingClientRect() : null;
+        // Empiler verticalement les bandeaux ouverts pour éviter qu'ils se
+        // superposent lorsqu'une sélection existe dans plusieurs groupes.
+        let offset = 0;
+
+        bars.forEach((bar) => {
+          if (rect) {
+            // Utiliser les coordonnées viewport (pas de scroll offset)
+            // pour position: fixed, getBoundingClientRect est parfait
+            bar.style.left = Math.max(0, rect.left) + "px";
+            bar.style.width =
+              Math.min(rect.width, window.innerWidth - Math.max(0, rect.left)) +
+              "px";
+            bar.style.right = "auto";
+            bar.style.boxSizing = "border-box";
+          }
+
+          if (bar.classList.contains("is-visible")) {
+            bar.style.top = baseTop + offset + "px";
+            offset += bar.offsetHeight + 8;
+          } else {
+            // Laisse le CSS reprendre la main (bandeau masqué).
+            bar.style.top = "";
+          }
         });
       }
 
-      syncWidth();
-      window.addEventListener('resize', syncWidth);
-      // Recalculer aussi au scroll horizontal (sidebar Drupal qui se réduit)
-      window.addEventListener('scroll', syncWidth);
-    }
+      window.mediaLightTableSyncBars = syncBars;
+      syncBars();
+
+      if (!window.mediaLightTableFixedBarListeners) {
+        window.mediaLightTableFixedBarListeners = true;
+        window.addEventListener("resize", () =>
+          window.mediaLightTableSyncBars?.(),
+        );
+        // Recalculer aussi au scroll horizontal (sidebar Drupal qui se réduit)
+        window.addEventListener(
+          "scroll",
+          () => window.mediaLightTableSyncBars?.(),
+          { passive: true },
+        );
+      }
+    },
   };
 })(jQuery, Drupal);
 

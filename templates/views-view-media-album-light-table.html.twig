@@ -192,6 +192,11 @@
 		</div>
 	{% else %}
 
+		{# Global actions bar (single bar for all groups) #}
+		{% if global_action %}
+			{{ global_action }}
+		{% endif %}
+
 		{% for group in groups %}
 			<div class="draggable-flexgrid__group-container {{ options.css_selectors.groupContainer }}" data-album-grp="{{ group.album_group }}" data-termid="{{ group.termid }}" data-nid="{{ group.nid }}">
 

@@ -16,7 +16,9 @@
   border-color: #4530ef;
   border-style: dashed;
   padding: 0.5rem 1.0rem;
-  display: flex;
+  /* Le bandeau n'est affiché que lorsqu'au moins un média est sélectionné
+     (ou qu'une réorganisation doit être sauvegardée). */
+  display: none;
   align-items: center;
   gap: 1rem;
   margin-bottom: 0;
@@ -25,6 +27,11 @@
   flex-wrap: wrap;        /* permet le retour à la ligne */
   max-width: 100%;        /* ne dépasse pas la largeur de l'écran */
   box-sizing: border-box; /* padding inclus dans la largeur */
+}
+
+/* État actif : le bandeau est ouvert et affiche le compteur + les actions. */
+.media-light-table-group-info-action.is-visible {
+  display: flex;
 }
 
 .media-light-table-group-info {

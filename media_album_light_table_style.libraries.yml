@@ -1,5 +1,5 @@
 media-light-table:
-  version: 1.x
+  version: 1.1
   css:
     theme:
       css/media-light-table.css: {}
@@ -27,7 +27,7 @@ media-light-table:
     - media_album_av_common/image-throttle
 
 media-light-table-actions:
-  version: 1.x
+  version: 1.1
   css:
     theme:
       css/media-light-table-actions.css: {}

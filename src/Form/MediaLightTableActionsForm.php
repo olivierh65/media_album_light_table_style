@@ -33,6 +33,10 @@ class MediaLightTableActionsForm extends FormBase {
 
     $form['#attributes']['class'][] = 'media-light-table-group-commandes';
     $form['#attributes']['data-album-grp'] = $album_grp;
+    $is_global = ($album_grp === 'all');
+    if ($is_global) {
+      $form['#attributes']['data-global'] = '1';
+    }
 
     $form['#id'] = 'media-light-table-actions-form-' . $album_grp;
 
@@ -48,6 +52,10 @@ class MediaLightTableActionsForm extends FormBase {
         'class' => ['draggable-flexgrid__group-info-action', 'media-light-table-group-info-action'],
       ],
     ];
+
+    if ($is_global) {
+      $form['info_action_wrapper']['#attributes']['data-global'] = '1';
+    }
 
     $form['info_action_wrapper']['selected_items_count'] = [
       '#type' => 'hidden',

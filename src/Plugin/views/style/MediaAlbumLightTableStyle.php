@@ -71,6 +71,13 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   protected $mediaActionService;
 
   /**
+   * Whether a single global actions bar is used for all groups.
+   *
+   * @var bool
+   */
+  protected bool $globalActions = FALSE;
+
+  /**
    * {@inheritdoc}
    */
   protected $usesRowPlugin = TRUE;
@@ -151,6 +158,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
     $options['use_save_reorg'] = ['default' => TRUE];
+    $options['use_global_actions'] = ['default' => FALSE];
 
     // CSS class/selector overrides.
     $options['css_selectors'] = [
@@ -314,6 +322,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#parents' => ['style_options', 'use_save_reorg'],
     ];
 
+    $form['options']['use_global_actions'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Use a single global actions toolbar'),
+      '#default_value' => $this->options['use_global_actions'] ?? FALSE,
+      '#description' => $this->t('Selected media from all groups are handled by one actions toolbar instead of one toolbar per group.'),
+      '#parents' => ['style_options', 'use_global_actions'],
+    ];
+
     // Récupérer tous les champs disponibles.
     $fields = $this->displayHandler->getHandlers('field');
     $field_options = ['' => $this->t('- None -')];
@@ -348,32 +364,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#description' => $this->t('Display the media thumbnail image'),
     ];
 
-    // Zone 2: VBO Actions.
-    /*     $form['field_mapping']['vbo'] = [
-    '#type' => 'details',
-    '#title' => $this->t('VBO Actions Zone'),
-    '#open' => !empty($this->options['field_mapping']['vbo']['enabled']),
-    ];
-
-    $form['field_mapping']['vbo']['enabled'] = [
-    '#type' => 'checkbox',
-    '#title' => $this->t('Enable VBO actions zone'),
-    '#default_value' => $this->options['field_mapping']['vbo']['enabled'] ?? FALSE,
-    ];
-
-    $form['field_mapping']['vbo']['field'] = [
-    '#type' => 'select',
-    '#title' => $this->t('VBO field'),
-    '#options' => $field_options,
-    '#default_value' => $this->options['field_mapping']['vbo']['field'] ?? '',
-    '#description' => $this->t('Select the VBO actions field'),
-    '#states' => [
-    'visible' => [
-    ':input[name="style_options[field_mapping][vbo][enabled]"]' => ['checked' => TRUE],
-    ],
-    ],
-    ];
-     */
     // Zone 3: Name.
     $form['field_mapping']['name'] = [
       '#type' => 'details',
@@ -592,6 +582,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    */
   public function render() {
 
+    // Un seul bandeau d'actions pour tous les groupes (ou un par groupe).
+    $this->globalActions = !empty($this->options['use_global_actions']);
+
     $build = [
       '#theme' => $this->themeFunctions(),
       '#view' => $this->view,
@@ -642,13 +635,16 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
         $album_data = $this->buildAlbumDataFromGroup($rows, $idx, $nid);
         if ($album_data) {
           $album_grp_id = rand();
-          $action_form = \Drupal::formBuilder()->getForm(
-          MediaLightTableActionsForm::class,
-          $album_grp_id,
-          $this->mediaActionService->getAvailableActions(),
-          $this->options['use_actions'] ?? 1,
-          $this->options['use_save_reorg'] ?? 0
-          );
+          $action_form = NULL;
+          if (!$this->globalActions) {
+            $action_form = \Drupal::formBuilder()->getForm(
+            MediaLightTableActionsForm::class,
+            $album_grp_id,
+            $this->mediaActionService->getAvailableActions(),
+            $this->options['use_actions'] ?? 1,
+            $this->options['use_save_reorg'] ?? 0
+            );
+          }
           $build['#groups'][] = [
             'group_title' => '',
             'level' => 0,
@@ -682,6 +678,17 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
 
     // Load available actions for media.
     $build['#available_actions'] = $this->mediaActionService->getAvailableActions();
+
+    // Bandeau d'actions unique pour l'ensemble des groupes/répertoires.
+    if ($this->globalActions) {
+      $build['#global_action'] = \Drupal::formBuilder()->getForm(
+        MediaLightTableActionsForm::class,
+        'all',
+        $build['#available_actions'],
+        $this->options['use_actions'] ?? 1,
+        0
+      );
+    }
 
     // Ajouter les librairies.
     // Dragula must be loaded FIRST before draggable-flexgrid can use it.
@@ -777,16 +784,15 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     ];
 
     // 1. Préparer les éléments de sécurité uniques pour ce rendu.
-    $session_id = \Drupal::service('session_manager')->getId();
-    $private_key = \Drupal::service('private_key')->get();
     $render_id = Crypt::randomBytesBase64(8);
-    $s_token = Crypt::hmacBase64($render_id, $session_id . $private_key);
+    $account = \Drupal::currentUser();
+    $s_token = \Drupal\media_album_av\Service\SecureTokenService::generateTokenStatic($render_id, $account);
 
     // 2. Injecter récursivement via la méthode privée.
     $this->injectSecurityTokens($build['#groups'], $s_token, $render_id);
 
     // 3. Sécuriser le cache.
-    $build['#cache']['contexts'][] = 'session';
+    $build['#cache']['contexts'][] = 'user';
 
     return $build;
   }
@@ -1103,7 +1109,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
         'term_weight' => $term_sort_config[$group_key_str] ?? 0,
       ];
 
-      if ($depth == 0) {
+      if ($depth == 0 && !$this->globalActions) {
         // 1. On récupère le rendu du mini-formulaire
         $action_form = \Drupal::formBuilder()->getForm(
           MediaLightTableActionsForm::class,

@@ -245,14 +245,218 @@
       };
     },
 
+    // ========================================
+    // GLOBAL (all groups) helper functions
+    // ========================================
+    GLOBAL_ALBUM_GRP: "all",
+
+    _getAllMediaGlobal: function () {
+      const root = document.querySelector(lightTableContentClass) || document;
+      const items = [];
+      root.querySelectorAll(mediaItemClass).forEach((item, index) => {
+        const thumbnail = item.querySelector(thumbnailClass);
+        if (!thumbnail) return;
+        const grid = item.closest(gridContainerClass);
+        const groupContainer = item.closest(groupContainerClass);
+        const albumGrp = grid?.dataset.albumGrp || groupContainer?.dataset.albumGrp || null;
+        if (!albumGrp) return;
+        const mediaId = thumbnail.dataset.mediaId || thumbnail.dataset.entityId;
+        if (!mediaId) return;
+        items.push({
+          media_id: mediaId,
+          weight: index,
+          album_grp: albumGrp,
+          termid: thumbnail.dataset.termid ?? null,
+          orig_termid: thumbnail.dataset.origTermid ?? null,
+          nid: grid?.dataset.nid ?? 0,
+          field_name: grid?.dataset.fieldName ?? "",
+          field_type: grid?.dataset.fieldType ?? "",
+          orig_field_name: thumbnail.dataset.origFieldName ?? "",
+          orig_field_type: thumbnail.dataset.origFieldType ?? "",
+        });
+      });
+      return items;
+    },
+
+    _getSelectedMediaGlobal: function () {
+      const root = document.querySelector(lightTableContentClass) || document;
+      const items = [];
+      root.querySelectorAll(`${mediaItemClass}.${selectedClass}`).forEach((item, index) => {
+        const thumbnail = item.querySelector(thumbnailClass);
+        if (!thumbnail) return;
+        const grid = item.closest(gridContainerClass);
+        const groupContainer = item.closest(groupContainerClass);
+        const albumGrp = grid?.dataset.albumGrp || groupContainer?.dataset.albumGrp || null;
+        if (!albumGrp) return;
+        const mediaId = thumbnail.dataset.mediaId || thumbnail.dataset.entityId;
+        if (!mediaId) return;
+        items.push({
+          media_id: mediaId,
+          weight: index,
+          album_grp: albumGrp,
+          termid: thumbnail.dataset.termid ?? null,
+          orig_termid: thumbnail.dataset.origTermid ?? null,
+          nid: grid?.dataset.nid ?? 0,
+          field_name: grid?.dataset.fieldName ?? "",
+          field_type: grid?.dataset.fieldType ?? "",
+          orig_field_name: thumbnail.dataset.origFieldName ?? "",
+          orig_field_type: thumbnail.dataset.origFieldType ?? "",
+        });
+      });
+      return items;
+    },
+
+    prepareReorgData: function (albumGrp) {
+      if (!albumGrp) return null;
+      if (albumGrp === this.GLOBAL_ALBUM_GRP) {
+        // Pas de réorganisation globale pour l'instant (use_save_reorg=0 en mode global)
+        return null;
+      }
+      const albumView = document.querySelector(
+        `${groupContainerClass}[data-album-grp="${albumGrp}"]`,
+      );
+      if (!albumView) return null;
+
+      const mediaOrder = [];
+      albumView
+        .querySelectorAll(`${gridContainerClass}[data-album-grp="${albumGrp}"]`)
+        .forEach((grid) => {
+          Array.from(grid.querySelectorAll(mediaItemClass)).forEach(function (
+            item,
+            index,
+          ) {
+            const thumbnail = item.querySelector(thumbnailClass);
+            if (!thumbnail) return;
+            const mediaId =
+              thumbnail.dataset.mediaId || thumbnail.dataset.entityId;
+            if (!mediaId) return;
+            mediaOrder.push({
+              media_id: mediaId,
+              weight: index,
+              album_grp: albumGrp,
+              termid: thumbnail.dataset.termid,
+              orig_termid: thumbnail.dataset.origTermid ?? null,
+              nid: this.dataset.nid ?? 0,
+              field_name: this.dataset.fieldName ?? "",
+              field_type: this.dataset.fieldType ?? "",
+              orig_field_name: thumbnail.dataset.origFieldName ?? "",
+              orig_field_type: thumbnail.dataset.origFieldType ?? "",
+            });
+          }, grid);
+        });
+
+      return {
+        action: "reorg",
+        album_grp: albumGrp,
+        media_order: mediaOrder,
+        timestamp: new Date().toISOString(),
+      };
+    },
+
+    prepareSortData: function (albumGrp) {
+      if (!albumGrp) return null;
+      if (albumGrp === this.GLOBAL_ALBUM_GRP) {
+        const selectedItems = this._getSelectedMediaGlobal();
+        if (selectedItems.length === 0) return null;
+        const allItems = this._getAllMediaGlobal();
+        return {
+          action: "sort",
+          album_grp: albumGrp,
+          selected_items: selectedItems,
+          all_items: allItems,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      const selectedItems =
+        window.MediaAlbumFunctions._getSelectedMedia(albumGrp);
+      if (selectedItems.length === 0) return null;
+
+      const allItems = window.MediaAlbumFunctions._getAllMedia(albumGrp);
+
+      return {
+        action: "sort",
+        album_grp: albumGrp,
+        selected_items: selectedItems,
+        all_items: allItems,
+        timestamp: new Date().toISOString(),
+      };
+    },
+
+    prepareBulkEditData: function (albumGrp) {
+      if (!albumGrp) return null;
+      if (albumGrp === this.GLOBAL_ALBUM_GRP) {
+        const selectedItems = this._getSelectedMediaGlobal();
+        if (selectedItems.length === 0) return null;
+        const allItems = this._getAllMediaGlobal();
+        return {
+          action: "bulk_edit",
+          album_grp: albumGrp,
+          selected_items: selectedItems,
+          all_items: allItems,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      const selectedItems =
+        window.MediaAlbumFunctions._getSelectedMedia(albumGrp);
+      if (selectedItems.length === 0) return null;
+
+      const allItems = window.MediaAlbumFunctions._getAllMedia(albumGrp);
+
+      return {
+        action: "bulk_edit",
+        album_grp: albumGrp,
+        selected_items: selectedItems,
+        all_items: allItems,
+        timestamp: new Date().toISOString(),
+      };
+    },
+
+    prepareActionData: function (albumGrp) {
+      if (albumGrp === this.GLOBAL_ALBUM_GRP) {
+        const actionType = document.getElementById(
+          `media-light-table-action-select-${albumGrp}`,
+        )?.value;
+        if (!actionType) return null;
+        const selectedItems = this._getSelectedMediaGlobal();
+        return {
+          action: actionType,
+          album_grp: albumGrp,
+          selected_items: selectedItems,
+          timestamp: new Date().toISOString(),
+        };
+      }
+      const albumView = document.querySelector(
+        `${groupContainerClass}[data-album-grp="${albumGrp}"]`,
+      );
+      if (!albumView) return null;
+
+      const actionType = albumView.querySelector(
+        `#media-light-table-action-select-${albumGrp}`,
+      )?.value;
+      if (!actionType) return null;
+
+      const selectedItems =
+        window.MediaAlbumFunctions._getSelectedMedia(albumGrp);
+
+      return {
+        action: actionType,
+        album_grp: albumGrp,
+        selected_items: selectedItems,
+        timestamp: new Date().toISOString(),
+      };
+    },
+
     reorderMediaByIds: function (albumGrp, orderedIds) {
       if (!albumGrp || !orderedIds?.length) return false;
 
       console.log("🔄 reorderMediaByIds", albumGrp, orderedIds);
 
-      const gridsInGroup = document.querySelectorAll(
-        `${gridContainerClass}[data-album-grp="${albumGrp}"]`,
-      );
+      const isGlobal = albumGrp === this.GLOBAL_ALBUM_GRP;
+      const gridsInGroup = isGlobal
+        ? document.querySelectorAll(gridContainerClass)
+        : document.querySelectorAll(
+            `${gridContainerClass}[data-album-grp="${albumGrp}"]`,
+          );
       if (!gridsInGroup.length) {
         console.warn("❌ Aucun grid trouvé pour albumGrp:", albumGrp);
         return false;
@@ -718,6 +922,26 @@
           e.stopPropagation();
 
           const albumGrp = btn.dataset.albumGrp;
+          const isGlobal = albumGrp === "all" || document.querySelector(
+            '.media-light-table-group-info-action[data-global="1"]',
+          );
+
+          if (isGlobal) {
+            // Déselectionner tout dans toutes les grilles
+            const root = document.querySelector(lightTableContentClass) || document;
+            root
+              .querySelectorAll(`${mediaItemClass}.${selectedClass}`)
+              .forEach((item) => {
+                item.classList.remove(selectedClass);
+                const grid = item.closest(gridContainerClass);
+                const sortableInstance = grid?._sortableInstance || null;
+                if (sortableInstance) Sortable.utils.deselect(item);
+              });
+            // Mettre à jour le bandeau global
+            updateSelectionCountForGroup(root, "all");
+            return;
+          }
+
           const albumView =
             btn.closest(groupContainerClass) ||
             document.querySelector(
@@ -836,6 +1060,46 @@
       // --- Fonctions utilitaires ---
       function updateSelectionCountForGroup(albumView, albumGrp) {
         if (!albumView || !albumGrp) return;
+
+        // --- MODE GLOBAL ---
+        // Si un bandeau global existe (data-global="1"), on met à jour uniquement lui
+        // avec le total des sélections sur tous les groupes.
+        const globalBar = document.querySelector(
+          '.media-light-table-group-info-action[data-global="1"]',
+        );
+        const isGlobalMode = globalBar !== null;
+
+        if (isGlobalMode) {
+          const root = document.querySelector(lightTableContentClass) || document;
+          let totalSelected = root.querySelectorAll(
+            `${mediaItemClass}.${selectedClass}`,
+          ).length;
+          const hiddenCountField = globalBar.querySelector(
+            'input[name="selected_items_count"]',
+          );
+          if (hiddenCountField) hiddenCountField.value = totalSelected;
+
+          const counterWrapper = globalBar.querySelector(counterWrapperClass);
+          const counter = counterWrapper?.querySelector(counterClass);
+          const saveBtn = counterWrapper?.querySelector(saveButtonClass);
+          if (counterWrapper && counter && saveBtn) {
+            if (totalSelected > 0) {
+              counterWrapper.style.display = "flex";
+              counter.textContent =
+                `${totalSelected} sélectionné${totalSelected > 1 ? "s" : ""}`;
+            } else {
+              counterWrapper.style.display = "none";
+            }
+            saveBtn.disabled = true; // pas de sauvegarde globale
+            globalBar.classList.toggle("is-visible", totalSelected > 0);
+            if (typeof window.mediaLightTableSyncBars === "function") {
+              window.mediaLightTableSyncBars();
+            }
+          }
+          return;
+        }
+
+        // --- MODE PAR GROUPE (comportement existant) ---
         const gridsInGroup = albumView.querySelectorAll(
           `${gridContainerClass}[data-album-grp="${albumGrp}"]`,
         );
@@ -848,16 +1112,24 @@
         );
         const hasChanges = reorganizationState[albumGrp] || false;
 
-        let counterWrapper = null;
+        let groupContainer = null;
         gridsInGroup.forEach((grid) => {
-          const container = grid.closest(groupContainerClass);
-          if (!counterWrapper && container)
-            counterWrapper = container.querySelector(counterWrapperClass);
+          if (!groupContainer) groupContainer = grid.closest(groupContainerClass);
         });
+        if (!groupContainer) return;
+        const counterWrapper = groupContainer.querySelector(counterWrapperClass);
         if (!counterWrapper) return;
         const counter = counterWrapper.querySelector(counterClass);
         const saveBtn = counterWrapper.querySelector(saveButtonClass);
         if (!counter || !saveBtn) return;
+
+        // Le bandeau d'actions complet (compteur + barre d'actions).
+        const actionBar = groupContainer.querySelector(
+          ".media-light-table-group-info-action",
+        );
+        // Le bouton de sauvegarde n'est présent que si la réorganisation est
+        // activée pour ce style (sinon il porte la classe "visually-hidden").
+        const reorgEnabled = !saveBtn.classList.contains("visually-hidden");
 
         // Mettre à jour le champ caché avec le nombre d'éléments sélectionnés
         const hiddenCountField = albumView.querySelector(
@@ -865,19 +1137,6 @@
         );
         if (hiddenCountField) {
           hiddenCountField.value = totalSelected;
-
-          /*    // Aussi mettre à jour l'état du bouton d'exécution d'action
-          const actionSelectId = `media-light-table-action-select-${albumGrp}`;
-          const actionSelect = albumView.querySelector(`#${actionSelectId}`);
-          const executeButton = albumView.querySelector(
-            `.media-light-table-execute-action[data-album-grp="${albumGrp}"]`,
-          );
-
-          if (actionSelect && executeButton) {
-            // Désactiver le bouton si pas de sélection d'action OU aucun élément sélectionné
-            const isActionSelected = actionSelect.value !== "none";
-            executeButton.disabled = !isActionSelected || totalSelected === 0;
-          } */
         }
 
         if (hasChanges || totalSelected > 0) {
@@ -888,6 +1147,23 @@
               : "-- Aucune sélection --";
           saveBtn.disabled = !hasChanges;
         } else counterWrapper.style.display = "none";
+
+        // N'ouvrir le bandeau que lorsqu'il y a quelque chose à traiter :
+        // des éléments sélectionnés, ou une réorganisation à sauvegarder.
+        // Cela évite que les bandeaux vides de tous les groupes se superposent
+        // au chargement de la page (ils sont en position: fixed).
+        if (actionBar) {
+          actionBar.classList.toggle(
+            "is-visible",
+            totalSelected > 0 || (hasChanges && reorgEnabled),
+          );
+        }
+
+        // Recalculer la position/empilement des bandeaux fixes après ouverture
+        // ou fermeture de celui-ci.
+        if (typeof window.mediaLightTableSyncBars === "function") {
+          window.mediaLightTableSyncBars();
+        }
       }
 
       function prepareReorgData(saveBtn) {

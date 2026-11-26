@@ -16,6 +16,7 @@ function media_album_light_table_style_theme($existing, $type, $theme, $path) {
         'view' => [],
         'groups' => [],
         'options' => [],
+        'global_action' => [],
         'attributes' => [],
       ],
       'path' => $path . '/templates',
