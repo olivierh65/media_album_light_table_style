@@ -90,14 +90,13 @@ class MediaLightTableActionsForm extends FormBase {
       ],
     ];
 
-    $form['info_action_wrapper']['group_info']['counter_wrapper']['deselect_all'] = [
+$form['info_action_wrapper']['group_info']['counter_wrapper']['deselect_all'] = [
       '#type' => 'button',
       '#value' => $this->t('✕'),
       '#attributes' => [
         'class' => ['media-light-table-deselect-all', 'button'],
         'data-album-grp' => $album_grp,
         'title' => $this->t('Désélectionner tout'),
-    // évite le submit.
         'type' => 'button',
       ],
     ];

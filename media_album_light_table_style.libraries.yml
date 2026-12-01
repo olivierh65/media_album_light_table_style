@@ -18,8 +18,6 @@ media-light-table:
     js/media-light-table-filters.js: {}
     js/media-light-table-more-info.js: {}
     js/media-light-table-edit-modal.js: {}
-    # TODO: a supprimer
-    # js/media-light-table-modal.js: {}
   dependencies:
     - core/drupal
     - core/once

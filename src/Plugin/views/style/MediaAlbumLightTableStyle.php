@@ -691,20 +691,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     }
 
     // Ajouter les librairies.
-    // Dragula must be loaded FIRST before draggable-flexgrid can use it.
-    // $build['#attached']['library'][] = 'media_album_av_common/dragula';.
     $build['#attached']['library'][] = 'media_album_av_common/sortablejs';
     $build['#attached']['library'][] = 'media_album_light_table_style/media-light-table';
-    // $build['#attached']['library'][] = 'media_album_av_common/draggable-flexgrid';
-    // Load custom media item selection library.
-    // $build['#attached']['library'][] = 'media_album_light_table_style/media-light-table-selection';
-    // Load media modal libraries (zoom and edit).
-    // $build['#attached']['library'][] = 'media_album_light_table_style/media-light-table-modal';
-    // Modal JS/CSS are already included in media-light-table library
-    // $build['#attached']['library'][] = 'media_album_av_common/media-light-table-edit-modal';
-    // $form['#attached']['library'][] = 'core/drupal.ajax';
-    // Load media actions library.
-    // $build['#attached']['library'][] = 'media_album_light_table_style/media-light-table-actions';
+
     // Ajouter les settings pour JavaScript.
     $build['#attached']['drupalSettings']['draggableFlexGrid'] = [
       'view_id' => $this->view->id(),
@@ -725,25 +714,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $css_selectors = $this->options['css_selectors'] ?? $this->defineOptions()['css_selectors']['default'];
     $build['#attached']['drupalSettings']['dragtool'] = [
       'dragtool' => 'sortable',
-      /* 'dragula' => [
-        'options' => [
-          'revertOnSpill' => TRUE,
-          'removeOnSpill' => FALSE,
-          'direction' => "horizontal",
-          'delay' => 300,
-          'delayOnTouchOnly' => TRUE,
-          'mirrorContainer' => 'document.body',
-          'scroll' => FALSE,
-          'albumsGroup' => $album_grp ?? [],
-        ],
-        'dragitems' => "." . $css_selectors['mediaItem'],
-        'handler' => "." . $css_selectors['dragHandle'],
-        'containers' => "." . $css_selectors['gridContainer'],
-        'excludeSelector' => '.media-drop-info-wrapper',
-        'callbacks' => [
-          'saveorder' => 'media-drop/draggable-flexgrid/save-order',
-        ],
-      ], */
       'sortable' => [
         'options' => [
           'animation' => 150,
@@ -804,51 +774,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    *
    * @param int $index
    *   The row index.
-   * @param string $field_id
-   *   The field ID containing the image.
-   * @param string|null $image_style
-   *   (optional) The image style to apply.
    */
-  public function getMediaImageSize($index, $field_id, $image_style = NULL) {
-    if (!isset($this->view->result[$index])) {
-      return [0, 0];
-    }
-
-    $row = $this->view->result[$index];
-    $entity = $row->_entity;
-
-    // Vérifier que c'est bien une entité media.
-    if ($entity->getEntityTypeId() !== 'media') {
-      return [0, 0];
-    }
-
-    // Récupérer le champ source (généralement field_media_image ou thumbnail)
-    $source_field = $entity->getSource()->getSourceFieldDefinition($entity->bundle->entity);
-    $field_name = $source_field->getName();
-
-    if ($entity->hasField($field_name) && !$entity->get($field_name)->isEmpty()) {
-      $file = $entity->get($field_name)->entity;
-
-      if ($file) {
-        $rpath = \Drupal::service('file_system')->realpath($file->getFileUri());
-        if (!empty($rpath) && file_exists($rpath)) {
-          $image_info = getimagesize($rpath);
-          return [
-            'width' => $image_info[0],
-            'height' => $image_info[1],
-          ];
-        }
-        else {
-          return [0, 0];
-        }
-      }
-      else {
-        return [0, 0];
-      }
-    }
-    return [0, 0];
-  }
-
   /**
    * Retourne toutes les informations pertinentes d'un media.
    *
@@ -1486,6 +1412,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     if (!$grouping_label) {
       $grouping_label = $grouping_field;
     }
+    return $grouping_label;
   }
 
   /**
