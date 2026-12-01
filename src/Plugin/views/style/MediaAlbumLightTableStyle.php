@@ -1206,6 +1206,10 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
           'media' => $media_info,
         // To avoid to compute it again in Twig.
           'row_index' => $index,
+          // Gallery visibility flag, editable from the light table.
+          'in_gallery' => $media->hasField('field_media_album_av_in_gallery')
+            ? (bool) $media->get('field_media_album_av_in_gallery')->value
+            : TRUE,
         ];
       }
     }

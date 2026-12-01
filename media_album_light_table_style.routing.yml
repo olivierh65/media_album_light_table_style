@@ -37,3 +37,12 @@ media_light_table_actions_form:
     _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::renderActionsToolbar'
   requirements:
     _permission: 'administer media'
+
+media_light_table_toggle_gallery:
+  path: '/media-light-table/toggle-gallery/{media_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::toggleGallery'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+

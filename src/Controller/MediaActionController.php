@@ -440,6 +440,50 @@ class MediaActionController extends ControllerBase {
   }
 
   /**
+   * Toggle the "show in gallery" flag on a media entity.
+   *
+   * Used by the light table checkbox so editors can hide a media from the
+   * public gallery while keeping it attached to the album.
+   */
+  public function toggleGallery(int $media_id, Request $request) {
+    if ($this->currentUser()->isAnonymous()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'You must be logged in.'], 403);
+    }
+
+    /** @var \Drupal\media\MediaInterface|null $media */
+    $media = $this->entityTypeManager()->getStorage('media')->load($media_id);
+    if (!$media || !$media->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Media not found or access denied.'], 404);
+    }
+
+    $field_name = 'field_media_album_av_in_gallery';
+    if (!$media->hasField($field_name)) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Gallery flag field is missing on this media type.'], 400);
+    }
+
+    $value = $request->request->get('in_gallery');
+    // Accept 1/0, true/false, "true"/"false".
+    $in_gallery = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    if ($in_gallery === NULL) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Invalid value.'], 400);
+    }
+
+    try {
+      $media->set($field_name, $in_gallery ? TRUE : FALSE);
+      $media->save();
+    }
+    catch (\Exception $e) {
+      \Drupal::logger('media_album_light_table_style')->error('toggleGallery error for media @id: @msg', [
+        '@id' => $media_id,
+        '@msg' => $e->getMessage(),
+      ]);
+      return new JsonResponse(['success' => FALSE, 'message' => 'Server error.'], 500);
+    }
+
+    return new JsonResponse(['success' => TRUE, 'in_gallery' => $in_gallery]);
+  }
+
+  /**
    * Render the actions toolbar form.
    */
   public function renderActionsToolbar($album_grp, Request $request) {

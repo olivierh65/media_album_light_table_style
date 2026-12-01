@@ -971,3 +971,28 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Gallery visibility toggle (eye icon in the right-side menu). */
+.draggable-flexgrid__menu-button.media-light-table-gallery-toggle {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.draggable-flexgrid__menu-button.media-light-table-gallery-toggle .gallery-eye-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+/* Hidden state: dimmed button, visible slash across the eye. */
+.draggable-flexgrid__menu-button.media-light-table-gallery-toggle .gallery-eye-off-slash {
+  display: none;
+}
+
+.draggable-flexgrid__menu-button.media-light-table-gallery-toggle.is-off {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.draggable-flexgrid__menu-button.media-light-table-gallery-toggle.is-off .gallery-eye-off-slash {
+  display: inline;
+}
