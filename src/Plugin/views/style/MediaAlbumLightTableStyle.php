@@ -1331,12 +1331,37 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   protected function hasMediaAccessFromRow($row): bool {
     $account = \Drupal::currentUser();
 
+    // 1. Fast path: access columns selected directly in the view row.
     $roles_key = 'media_field_data_node__field_media_album_av_media_allowed_roles';
     $users_key = 'media_field_data_node__field_media_album_av_media_allowed_users';
 
     $allowed_roles_json = $row->$roles_key ?? NULL;
     $allowed_users_json = $row->$users_key ?? NULL;
 
+    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL) {
+      return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
+    }
+
+    // 2. Fallback: read the field item from the parent entity.
+    $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
+    if ($mid && isset($row->_entity) && $row->_entity->hasField('field_media_album_av_media')) {
+      foreach ($row->_entity->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) === (int) $mid) {
+          if (method_exists($item, 'access')) {
+            return $item->access($account);
+          }
+          return TRUE;
+        }
+      }
+    }
+
+    return TRUE;
+  }
+
+  /**
+   * Checks decoded access values against an account.
+   */
+  protected function checkAccessValues($allowed_roles_json, $allowed_users_json, $account): bool {
     if (empty($allowed_roles_json) && empty($allowed_users_json)) {
       return TRUE;
     }
