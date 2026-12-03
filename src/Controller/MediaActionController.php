@@ -454,6 +454,12 @@ class MediaActionController extends ControllerBase {
 
     $album_id = (int) $request->request->get('album_id', 0);
     if ($album_id <= 0) {
+      // Fallback: resolve the album from the media when it belongs to a
+      // single album. Avoids a 400 when the front-end could not provide
+      // the album context (e.g. cached markup without data-album-id).
+      $album_id = $this->resolveSingleAlbumForMedia($media_id);
+    }
+    if ($album_id <= 0) {
       return new JsonResponse(['success' => FALSE, 'message' => 'Missing album_id.'], 400);
     }
 

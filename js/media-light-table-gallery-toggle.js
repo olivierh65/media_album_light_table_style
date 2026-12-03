@@ -24,7 +24,20 @@
   function toggle(button) {
     var mediaId = button.getAttribute('data-media-id');
     var albumId = button.getAttribute('data-album-id') || '';
+    // Fallback: read the album nid from the closest grid container.
+    if (!albumId) {
+      var grid = button.closest('[data-nid]');
+      if (grid) {
+        albumId = grid.getAttribute('data-nid') || '';
+      }
+    }
     if (!mediaId || button.getAttribute('data-busy') === '1') {
+      return;
+    }
+    if (!albumId || albumId === '-1') {
+      if (window.console && window.console.warn) {
+        window.console.warn('Media album gallery toggle: missing album id.');
+      }
       return;
     }
 
