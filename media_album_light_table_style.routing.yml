@@ -46,3 +46,21 @@ media_light_table_toggle_gallery:
   requirements:
     _permission: 'administer media'
     media_id: \d+
+
+media_light_table_media_access:
+  path: '/media-light-table/media-access/{media_id}'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::getMediaAccess'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+
+
+media_light_table_media_access_save:
+  path: '/media-light-table/media-access/{media_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::setMediaAccess'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+

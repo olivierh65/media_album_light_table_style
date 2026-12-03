@@ -10,6 +10,7 @@ media-light-table:
       css/media-light-table-actions.css: {}
       css/media-light-table-manage-image.css: {}
       css/media-light-table-selection.css: {}
+      css/media-light-table-roles.css: {}
   js:
     js/media-light-table-manage-image.js: {}
     js/media-light-table-button.js: {}
@@ -19,6 +20,7 @@ media-light-table:
     js/media-light-table-more-info.js: {}
     js/media-light-table-edit-modal.js: {}
     js/media-light-table-gallery-toggle.js: {}
+    js/media-light-table-roles.js: {}
   dependencies:
     - core/drupal
     - core/once

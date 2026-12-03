@@ -2,11 +2,10 @@
  * @file
  * Gallery visibility toggle for the media light table.
  *
- * Each media item carries an eye icon button in the right-side menu.
- * Clicking it updates field_media_album_av_in_gallery via AJAX so the media
- * stays attached to the album but is hidden from (or shown in) the public
- * gallery. A button (not a checkbox) is used on purpose: clicks outside the
- * right-side menu select the media instead of toggling.
+ * Clicking it updates the per-album in_album_gallery flag via AJAX so the
+ * media stays attached to the album but is hidden from (or shown in) that
+ * album's gallery. A button (not a checkbox) is used on purpose: clicks
+ * outside the right-side menu select the media instead of toggling.
  */
 
 (function (Drupal, once) {
@@ -18,12 +17,13 @@
     button.classList.toggle('is-off', !inGallery);
     button.setAttribute(
       'title',
-      inGallery ? Drupal.t('Shown in public gallery — click to hide') : Drupal.t('Hidden from public gallery — click to show')
+      inGallery ? Drupal.t('Shown in this album gallery — click to hide') : Drupal.t('Hidden from this album gallery — click to show')
     );
   }
 
   function toggle(button) {
     var mediaId = button.getAttribute('data-media-id');
+    var albumId = button.getAttribute('data-album-id') || '';
     if (!mediaId || button.getAttribute('data-busy') === '1') {
       return;
     }
@@ -31,6 +31,7 @@
     var next = button.getAttribute('data-in-gallery') === '1' ? 0 : 1;
     button.setAttribute('data-busy', '1');
 
+    var body = 'in_gallery=' + next + '&album_id=' + encodeURIComponent(albumId);
     fetch('/media-light-table/toggle-gallery/' + mediaId, {
       method: 'POST',
       credentials: 'same-origin',
@@ -38,7 +39,7 @@
         'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
         'X-Requested-With': 'XMLHttpRequest',
       },
-      body: 'in_gallery=' + next,
+      body: body,
     })
       .then(function (response) {
         if (!response.ok) {

@@ -1211,10 +1211,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
           'media' => $media_info,
         // To avoid to compute it again in Twig.
           'row_index' => $index,
-          // Gallery visibility flag, editable from the light table.
-          'in_gallery' => $media->hasField('field_media_album_av_in_gallery')
-            ? (bool) $media->get('field_media_album_av_in_gallery')->value
-            : TRUE,
+          // Per-album access info from the album->media link item.
+          'link_access' => $this->getLinkAccessInfo($row, $media, $nid),
         ];
       }
     }
@@ -1317,10 +1315,57 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   }
 
   /**
-   * Checks if the current user has access to a media based on row data.
+   * Extracts per-album access info for a media from the album link item.
    *
-   * The row from the view contains the access columns from the
-   * media_album_media_reference field (allowed_roles, allowed_users).
+   * @param object $row
+   *   The view row.
+   * @param \Drupal\media\MediaInterface $media
+   *   The media entity.
+   * @param int|null $nid
+   *   The album node ID.
+   *
+   * @return array
+   *   Keys: roles (string[]), users_count (int), in_gallery (bool),
+   *   has_restriction (bool).
+   */
+  protected function getLinkAccessInfo($row, $media, $nid = NULL): array {
+    $info = [
+      'roles' => [],
+      'users_count' => 0,
+      'in_gallery' => TRUE,
+      'has_restriction' => FALSE,
+    ];
+    $mid = (int) $media->id();
+    $node = NULL;
+    if (isset($row->_entity) && $row->_entity instanceof \Drupal\node\NodeInterface) {
+      $node = $row->_entity;
+    }
+    elseif ($nid) {
+      $node = \Drupal::entityTypeManager()->getStorage('node')->load($nid);
+    }
+    if ($node && $node->hasField('field_media_album_av_media')) {
+      foreach ($node->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) !== $mid) {
+          continue;
+        }
+        if (method_exists($item, 'getAllowedRoles')) {
+          $info['roles'] = $item->getAllowedRoles();
+        }
+        if (method_exists($item, 'getAllowedUsers')) {
+          $info['users_count'] = count($item->getAllowedUsers());
+        }
+        if (method_exists($item, 'isInAlbumGallery')) {
+          $info['in_gallery'] = $item->isInAlbumGallery();
+        }
+        break;
+      }
+    }
+    $info['has_restriction'] = !empty($info['roles']) || $info['users_count'] > 0 || !$info['in_gallery'];
+    return $info;
+  }
+
+  /**
+   * Checks if the current user has access to a media based on row data.
    *
    * @param object $row
    *   The view row containing media access data.
@@ -1334,29 +1379,43 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // 1. Fast path: access columns selected directly in the view row.
     $roles_key = 'media_field_data_node__field_media_album_av_media_allowed_roles';
     $users_key = 'media_field_data_node__field_media_album_av_media_allowed_users';
+    $gallery_key = 'media_field_data_node__field_media_album_av_media_in_album_gallery';
 
     $allowed_roles_json = $row->$roles_key ?? NULL;
     $allowed_users_json = $row->$users_key ?? NULL;
+    $in_gallery = $row->$gallery_key ?? NULL;
 
-    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL) {
+    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL || $in_gallery !== NULL) {
+      // Per-album gallery flag: 0 = hidden in this album.
+      if ($in_gallery !== NULL && $in_gallery !== '' && !(bool) $in_gallery) {
+        return FALSE;
+      }
       return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
     }
 
     // 2. Fallback: read the field item from the parent entity.
+    // The row carries the mid via the relationship join; match it against
+    // the album's field_media_album_av_media items.
     $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
     if ($mid && isset($row->_entity) && $row->_entity->hasField('field_media_album_av_media')) {
       foreach ($row->_entity->get('field_media_album_av_media') as $item) {
         if ((int) ($item->target_id ?? 0) === (int) $mid) {
+          if (method_exists($item, 'isInAlbumGallery') && !$item->isInAlbumGallery()) {
+            return FALSE;
+          }
           if (method_exists($item, 'access')) {
             return $item->access($account);
           }
+          // Legacy entity_reference item without access columns: public.
           return TRUE;
         }
       }
     }
 
+    // No restriction found: public by default.
     return TRUE;
   }
+
 
   /**
    * Checks decoded access values against an account.

@@ -440,25 +440,31 @@ class MediaActionController extends ControllerBase {
   }
 
   /**
-   * Toggle the "show in gallery" flag on a media entity.
+   * Toggle the per-album gallery flag on an album->media link.
    *
-   * Used by the light table checkbox so editors can hide a media from the
-   * public gallery while keeping it attached to the album.
+   * Replaces the former global field_media_album_av_in_gallery toggle:
+   * visibility is now stored on the album's field_media_album_av_media
+   * item (in_album_gallery column), so hiding a media only affects
+   * the given album.
    */
   public function toggleGallery(int $media_id, Request $request) {
     if ($this->currentUser()->isAnonymous()) {
       return new JsonResponse(['success' => FALSE, 'message' => 'You must be logged in.'], 403);
     }
 
-    /** @var \Drupal\media\MediaInterface|null $media */
-    $media = $this->entityTypeManager()->getStorage('media')->load($media_id);
-    if (!$media || !$media->access('update', $this->currentUser())) {
-      return new JsonResponse(['success' => FALSE, 'message' => 'Media not found or access denied.'], 404);
+    $album_id = (int) $request->request->get('album_id', 0);
+    if ($album_id <= 0) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Missing album_id.'], 400);
     }
 
-    $field_name = 'field_media_album_av_in_gallery';
-    if (!$media->hasField($field_name)) {
-      return new JsonResponse(['success' => FALSE, 'message' => 'Gallery flag field is missing on this media type.'], 400);
+    /** @var \Drupal\node\NodeInterface|null $album */
+    $album = $this->entityTypeManager()->getStorage('node')->load($album_id);
+    if (!$album || $album->bundle() !== 'media_album_av' || !$album->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.'], 404);
+    }
+
+    if (!$album->hasField('field_media_album_av_media')) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album media field is missing.'], 400);
     }
 
     $value = $request->request->get('in_gallery');
@@ -469,18 +475,198 @@ class MediaActionController extends ControllerBase {
     }
 
     try {
-      $media->set($field_name, $in_gallery ? TRUE : FALSE);
-      $media->save();
+      $found = FALSE;
+      foreach ($album->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) === $media_id) {
+          if (method_exists($item, 'setInAlbumGallery')) {
+            $item->setInAlbumGallery($in_gallery);
+          }
+          else {
+            $item->set('in_album_gallery', $in_gallery ? 1 : 0);
+          }
+          $found = TRUE;
+          break;
+        }
+      }
+      if (!$found) {
+        return new JsonResponse(['success' => FALSE, 'message' => 'Media is not attached to this album.'], 404);
+      }
+      $album->save();
     }
     catch (\Exception $e) {
-      \Drupal::logger('media_album_light_table_style')->error('toggleGallery error for media @id: @msg', [
+      \Drupal::logger('media_album_light_table_style')->error('toggleGallery error for media @id in album @album: @msg', [
         '@id' => $media_id,
+        '@album' => $album_id,
         '@msg' => $e->getMessage(),
       ]);
       return new JsonResponse(['success' => FALSE, 'message' => 'Server error.'], 500);
     }
 
     return new JsonResponse(['success' => TRUE, 'in_gallery' => $in_gallery]);
+  }
+
+  /**
+   * Get per-album access rights for a media (roles + gallery flag).
+   *
+   * Used by the light table roles modal. Returns the current link item
+   * values plus the list of available roles.
+   */
+  public function getMediaAccess(int $media_id, Request $request) {
+    if ($this->currentUser()->isAnonymous()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'You must be logged in.'], 403);
+    }
+
+    $album_id = (int) ($request->query->get('album_id') ?? $request->request->get('album_id', 0));
+    if ($album_id <= 0) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Missing album_id.'], 400);
+    }
+
+    /** @var \Drupal\node\NodeInterface|null $album */
+    $album = $this->entityTypeManager()->getStorage('node')->load($album_id);
+    if (!$album || $album->bundle() !== 'media_album_av' || !$album->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.'], 404);
+    }
+
+    $current = ['allowed_roles' => [], 'allowed_users' => [], 'in_album_gallery' => TRUE, 'found' => FALSE];
+    if ($album->hasField('field_media_album_av_media')) {
+      foreach ($album->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) === $media_id) {
+          $current['found'] = TRUE;
+          if (method_exists($item, 'getAllowedRoles')) {
+            $current['allowed_roles'] = $item->getAllowedRoles();
+          }
+          if (method_exists($item, 'getAllowedUsers')) {
+            $current['allowed_users'] = $item->getAllowedUsers();
+          }
+          if (method_exists($item, 'isInAlbumGallery')) {
+            $current['in_album_gallery'] = $item->isInAlbumGallery();
+          }
+          break;
+        }
+      }
+    }
+    if (!$current['found']) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Media is not attached to this album.'], 404);
+    }
+
+    $roles = [];
+    foreach (\Drupal\user\Entity\Role::loadMultiple() as $rid => $role) {
+      if (in_array($rid, ['anonymous', 'authenticated'], TRUE)) {
+        continue;
+      }
+      $roles[] = ['id' => $rid, 'label' => (string) $role->label()];
+    }
+
+    return new JsonResponse([
+      'success' => TRUE,
+      'media_id' => $media_id,
+      'album_id' => $album_id,
+      'allowed_roles' => $current['allowed_roles'],
+      'allowed_users' => $current['allowed_users'],
+      'in_album_gallery' => $current['in_album_gallery'],
+      'roles' => $roles,
+    ]);
+  }
+
+  /**
+   * Save per-album access rights for a media.
+   *
+   * Expects JSON or form-encoded: album_id, allowed_roles[], allowed_users[],
+   * in_album_gallery (bool-ish, optional).
+   */
+  public function setMediaAccess(int $media_id, Request $request) {
+    if ($this->currentUser()->isAnonymous()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'You must be logged in.'], 403);
+    }
+
+    $album_id = (int) $request->request->get('album_id', 0);
+    if ($album_id <= 0) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Missing album_id.'], 400);
+    }
+
+    /** @var \Drupal\node\NodeInterface|null $album */
+    $album = $this->entityTypeManager()->getStorage('node')->load($album_id);
+    if (!$album || $album->bundle() !== 'media_album_av' || !$album->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.'], 404);
+    }
+
+    if (!$album->hasField('field_media_album_av_media')) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album media field is missing.'], 400);
+    }
+
+    $allowed_roles = $request->request->all('allowed_roles') ?? [];
+    if (!is_array($allowed_roles)) {
+      $allowed_roles = [$allowed_roles];
+    }
+    $allowed_roles = array_values(array_unique(array_filter(array_map('strval', $allowed_roles))));
+
+    $allowed_users_raw = $request->request->all('allowed_users') ?? [];
+    if (!is_array($allowed_users_raw)) {
+      $allowed_users_raw = [$allowed_users_raw];
+    }
+    $allowed_users = [];
+    foreach ($allowed_users_raw as $uid) {
+      if (is_numeric($uid) && (int) $uid > 0) {
+        $allowed_users[] = (int) $uid;
+      }
+    }
+    $allowed_users = array_values(array_unique($allowed_users));
+
+    $has_gallery_flag = $request->request->has('in_album_gallery');
+    $in_gallery = $has_gallery_flag
+      ? filter_var($request->request->get('in_album_gallery'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+      : NULL;
+
+    try {
+      $found = FALSE;
+      foreach ($album->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) === $media_id) {
+          if (method_exists($item, 'setAllowedRoles')) {
+            $item->setAllowedRoles($allowed_roles);
+          }
+          else {
+            $item->set('allowed_roles', $allowed_roles ? json_encode($allowed_roles) : NULL);
+          }
+          if (method_exists($item, 'setAllowedUsers')) {
+            $item->setAllowedUsers($allowed_users);
+          }
+          else {
+            $item->set('allowed_users', $allowed_users ? json_encode($allowed_users) : NULL);
+          }
+          if ($in_gallery !== NULL) {
+            if (method_exists($item, 'setInAlbumGallery')) {
+              $item->setInAlbumGallery($in_gallery);
+            }
+            else {
+              $item->set('in_album_gallery', $in_gallery ? 1 : 0);
+            }
+          }
+          $found = TRUE;
+          break;
+        }
+      }
+      if (!$found) {
+        return new JsonResponse(['success' => FALSE, 'message' => 'Media is not attached to this album.'], 404);
+      }
+      $album->save();
+    }
+    catch (\Exception $e) {
+      \Drupal::logger('media_album_light_table_style')->error('setMediaAccess error for media @id in album @album: @msg', [
+        '@id' => $media_id,
+        '@album' => $album_id,
+        '@msg' => $e->getMessage(),
+      ]);
+      return new JsonResponse(['success' => FALSE, 'message' => 'Server error.'], 500);
+    }
+
+    return new JsonResponse([
+      'success' => TRUE,
+      'media_id' => $media_id,
+      'album_id' => $album_id,
+      'allowed_roles' => $allowed_roles,
+      'allowed_users' => $allowed_users,
+      'in_album_gallery' => $in_gallery,
+    ]);
   }
 
   /**
