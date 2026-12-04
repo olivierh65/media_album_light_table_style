@@ -23,9 +23,10 @@
 	{% set image_alt = infos.fields.name|default('') %}
 
 	{% set row_index = media_item.row_index %}
+	{% set is_hidden = media_item.is_hidden_in_gallery|default(false) %}
 
 	<div
-		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}"  style="flex: 0 0 calc(100% / {{ columns }} - {{ gap }})">
+		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}"  style="flex: 0 0 calc(100% / {{ columns }} - {{ gap }})">
 
 		{# Main content area with groups #}
 		<div

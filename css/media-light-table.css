@@ -996,3 +996,15 @@
 .draggable-flexgrid__menu-button.media-light-table-gallery-toggle.is-off .gallery-eye-off-slash {
   display: inline;
 }
+
+/* Media hidden from the album gallery: visible but dimmed, dashed outline. */
+.media-item.is-hidden-in-gallery .draggable-flexgrid__thumbnail {
+  outline: 2px dashed #999;
+  outline-offset: 2px;
+  opacity: 0.55;
+  filter: grayscale(60%);
+}
+
+.media-item.is-hidden-in-gallery .media-light-table-thumbnail-field {
+  position: relative;
+}

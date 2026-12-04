@@ -1198,21 +1198,28 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
         continue;
       }
 
-      // Per-album access control: skip media the current user may not see.
-      if (!$this->hasMediaAccessFromRow($row)) {
+      // Light table d'édition : on garde tous les médias, y compris ceux
+      // masqués dans la galerie, afin de pouvoir les réactiver. Le statut
+      // est transmis au template via link_access (in_gallery + rôles).
+      // Seuls les médias interdits par les rôles de l'utilisateur courant
+      // sont exclus ici.
+      if (!$this->hasEditorAccessFromRow($row)) {
         continue;
       }
 
       $media_thumbnail = $this->getMediaThumbnail($media, $this->options['image_thumbnail_style'] ?? NULL);
       $media_info = $this->getMediaRowFullInfo($row, $this->options['image_thumbnail_style'] ?? NULL);
       if ($media_thumbnail || $media_info) {
+        $link_access = $this->getLinkAccessInfo($row, $media, $nid);
         $medias[] = [
           'thumbnail' => $media_thumbnail,
           'media' => $media_info,
         // To avoid to compute it again in Twig.
           'row_index' => $index,
           // Per-album access info from the album->media link item.
-          'link_access' => $this->getLinkAccessInfo($row, $media, $nid),
+          'link_access' => $link_access,
+          // Visible dans la galerie publique de cet album ?
+          'is_hidden_in_gallery' => !$link_access['in_gallery'],
         ];
       }
     }
@@ -1362,6 +1369,48 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     }
     $info['has_restriction'] = !empty($info['roles']) || $info['users_count'] > 0 || !$info['in_gallery'];
     return $info;
+  }
+
+  /**
+   * Checks if the current user may edit a media row in the light table.
+   *
+   * Contrairement aux galeries publiques, la light table d'édition affiche
+   * aussi les médias masqués (in_album_gallery = 0) : ils restent
+   * sélectionnables et réactivables. Seules les restrictions de rôles /
+   * utilisateurs s'appliquent ici.
+   *
+   * @param object $row
+   *   The view row containing media access data.
+   *
+   * @return bool
+   *   TRUE if the current user may see/edit this row.
+   */
+  protected function hasEditorAccessFromRow($row): bool {
+    $account = \Drupal::currentUser();
+
+    $roles_key = 'media_field_data_node__field_media_album_av_media_allowed_roles';
+    $users_key = 'media_field_data_node__field_media_album_av_media_allowed_users';
+
+    $allowed_roles_json = $row->$roles_key ?? NULL;
+    $allowed_users_json = $row->$users_key ?? NULL;
+
+    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL) {
+      return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
+    }
+
+    $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
+    if ($mid && isset($row->_entity) && $row->_entity->hasField('field_media_album_av_media')) {
+      foreach ($row->_entity->get('field_media_album_av_media') as $item) {
+        if ((int) ($item->target_id ?? 0) === (int) $mid) {
+          if (method_exists($item, 'access')) {
+            return $item->access($account);
+          }
+          return TRUE;
+        }
+      }
+    }
+
+    return TRUE;
   }
 
   /**
