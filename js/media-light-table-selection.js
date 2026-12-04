@@ -741,8 +741,17 @@
             });
 
             // Click: toggle / shift+click range
+            // Ne jamais sélectionner quand le clic vient d'un bouton d'action
+            // de la barre latérale (œil, cadenas, corbeille, zoom...).
             item.addEventListener("click", (e) => {
+              var actionButton = null;
+              if (e.target && e.target.closest) {
+                actionButton = e.target.closest(
+                  ".draggable-flexgrid__menu-button, .draggable-flexgrid__menu-handle, button, a",
+                );
+              }
               if (
+                actionButton ||
                 e.target.closest(zoomTriggerClass) ||
                 e.target.closest(handleClass) ||
                 e.target.closest(menuHandleClass)

@@ -77,11 +77,16 @@
     attach: function (context) {
       once('media-light-table-gallery-toggle', '.media-light-table-gallery-toggle', context).forEach(function (button) {
         setState(button, button.getAttribute('data-in-gallery') !== '0');
+        // Capture phase : intercepter avant le gestionnaire de sélection
+        // du média (qui est attaché sur l'item parent en phase bubble).
         button.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
+          if (e.stopImmediatePropagation) {
+            e.stopImmediatePropagation();
+          }
           toggle(button);
-        });
+        }, true);
         button.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();

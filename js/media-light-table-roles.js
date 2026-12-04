@@ -194,11 +194,16 @@
   Drupal.behaviors.mediaLightTableRoles = {
     attach: function (context) {
       once('media-light-table-roles', '.media-light-table-roles-trigger', context).forEach(function (button) {
+        // Capture phase : intercepter avant le gestionnaire de sélection
+        // du média (attaché sur l'item parent en phase bubble).
         button.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
+          if (e.stopImmediatePropagation) {
+            e.stopImmediatePropagation();
+          }
           openModal(button);
-        });
+        }, true);
         button.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
