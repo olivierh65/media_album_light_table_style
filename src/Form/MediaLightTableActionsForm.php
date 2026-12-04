@@ -42,6 +42,10 @@ class MediaLightTableActionsForm extends FormBase {
 
     $options = [];
     foreach ($available_actions as $action_id => $action) {
+      // L'action "Set Album Access rights" nécessite un album cible.
+      if ($action_id === 'media_album_av_set_access' && (empty($album_grp) || $album_grp === 'all')) {
+        continue;
+      }
       $options[$action_id . '|' . $action['prepare_js_function']] = $action['label'];
     }
 

@@ -95,6 +95,7 @@
 					<line x1="26" y1="6" x2="6" y2="26"/>
 				</svg>
 			</div>
+			{% if n_id %}
 			<div class="media-light-table-gallery-toggle draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Show in this album gallery'|t }}" aria-label="{{ 'Show in this album gallery'|t }}" aria-pressed="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}true{% else %}false{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" data-in-gallery="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}1{% else %}0{% endif %}">
 				<svg class="gallery-eye-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<path d="M2 16s5.5-9 14-9 14 9 14 9-5.5 9-14 9S2 16 2 16z"/>
@@ -102,8 +103,10 @@
 					<line class="gallery-eye-off-slash" x1="6" y1="26" x2="26" y2="6"/>
 				</svg>
 			</div>
+			{% endif %}
 			{# Per-album access roles: button opens the roles modal. Badge when restricted. #}
 			{% set link_access = media_item.link_access|default({'roles': [], 'users_count': 0, 'in_gallery': true, 'has_restriction': false}) %}
+			{% if n_id %}
 			<div class="media-light-table-roles-trigger draggable-flexgrid__menu-button{% if link_access.has_restriction %} has-restriction{% endif %}" role="button" tabindex="0" title="{{ 'Album access rights'|t }}{% if link_access.roles|length %} : {{ link_access.roles|join(', ') }}{% endif %}" aria-label="{{ 'Album access rights'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
 				<svg class="roles-lock-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<rect x="7" y="14" width="18" height="12" rx="2"/>
@@ -113,6 +116,7 @@
 				<span class="media-light-table-roles-badge" title="{{ 'Restricted in this album'|t }}">{% if link_access.roles|length %}{{ link_access.roles|length }}{% else %}!{% endif %}</span>
 				{% endif %}
 			</div>
+			{% endif %}
 			{% set full_security_query = 's_t=' ~ s_token ~ '&s_id=' ~ s_id ~ '&n_id=' ~ n_id ~ '&m_id=' ~ infos.id %}
 		{% set full_url_sep = (infos.url|split('?')|length > 1) ? '&' : '?' %}
 			<div class="{{ options.css_selectors.zoomTrigger }} draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'View full size'|t }}" aria-label="{{ 'View full size'|t }}" data-media-id="{{ infos.id }}">

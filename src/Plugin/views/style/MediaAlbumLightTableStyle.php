@@ -887,7 +887,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
               $field_name = $field_def->getName();
 
               // If it's an entity_reference, get the target type.
-              if ($field_type === 'entity_reference') {
+              if ($field_type === 'entity_reference' || $field_type === 'media_album_media_reference') {
                 $field_settings = $field_def->getSettings();
                 $field_target_type = $field_settings['target_type'] ?? NULL;
 
@@ -1559,7 +1559,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
         $field_type = $field_def->getType();
 
         // Pour une taxonomie (entity_reference vers taxonomy_term)
-        if ($field_type === 'entity_reference') {
+        if ($field_type === 'entity_reference' || $field_type === 'media_album_media_reference') {
           $settings = $field_def->getSettings();
 
           if (($settings['target_type'] ?? NULL) === 'taxonomy_term') {
