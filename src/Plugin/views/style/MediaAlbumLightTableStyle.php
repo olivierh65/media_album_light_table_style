@@ -328,7 +328,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Use a single global actions toolbar'),
       '#default_value' => $this->options['use_global_actions'] ?? FALSE,
-      '#description' => $this->t('Selected media from all groups are handled by one actions toolbar instead of one toolbar per group.'),
+      '#description' => $this->t('Selected media from all groups are handled by one actions toolbar instead of one toolbar per group. Only relevant when the view displays several groups (multiple albums, taxonomy groups or directories): with a single group, the toolbar is the same in both modes.'),
       '#parents' => ['style_options', 'use_global_actions'],
     ];
 
