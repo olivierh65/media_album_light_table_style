@@ -405,33 +405,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['field_mapping']['details']['enabled'] ?? TRUE,
       '#description' => $this->t('Display media details popup (filename, size, MIME type, dimensions, media type)'),
     ];
-    /*
-    // Zone 5: Action.
-    $form['field_mapping']['action'] = [
-    '#type' => 'details',
-    '#title' => $this->t('Action Zone'),
-    '#open' => !empty($this->options['field_mapping']['action']['enabled']),
-    ];
-
-    $form['field_mapping']['action']['enabled'] = [
-    '#type' => 'checkbox',
-    '#title' => $this->t('Enable action zone'),
-    '#default_value' => $this->options['field_mapping']['action']['enabled'] ?? TRUE,
-    ];
-
-    $form['field_mapping']['action']['field'] = [
-    '#type' => 'select',
-    '#title' => $this->t('Action field'),
-    '#options' => $field_options,
-    '#default_value' => $this->options['field_mapping']['action']['field'] ?? '',
-    '#description' => $this->t('Select a field that points to media actions'),
-    '#states' => [
-    'visible' => [
-    ':input[name="style_options[field_mapping][action][enabled]"]' => ['checked' => TRUE],
-    ],
-    ],
-    ];
-     */
     // Zone 6: Preview (uses media URL automatically)
     $form['field_mapping']['preview'] = [
       '#type' => 'details',
@@ -1463,17 +1436,32 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    * @return bool
    *   TRUE if the current user may see/edit this row.
    */
+  /**
+   * Reads the media access columns carried by a view row.
+   *
+   * @param object $row
+   *   The view row containing media access data.
+   *
+   * @return array
+   *   An array with 'roles', 'users' and 'gallery' keys holding the raw
+   *   column values (or NULL when the column is absent from the row).
+   */
+  protected function getRowAccessData($row): array {
+    $prefix = 'media_field_data_node__field_media_album_av_media_';
+    return [
+      'roles' => $row->{$prefix . 'allowed_roles'} ?? NULL,
+      'users' => $row->{$prefix . 'allowed_users'} ?? NULL,
+      'gallery' => $row->{$prefix . 'in_album_gallery'} ?? NULL,
+    ];
+  }
+
   protected function hasEditorAccessFromRow($row): bool {
     $account = \Drupal::currentUser();
 
-    $roles_key = 'media_field_data_node__field_media_album_av_media_allowed_roles';
-    $users_key = 'media_field_data_node__field_media_album_av_media_allowed_users';
+    $access = $this->getRowAccessData($row);
 
-    $allowed_roles_json = $row->$roles_key ?? NULL;
-    $allowed_users_json = $row->$users_key ?? NULL;
-
-    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL) {
-      return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
+    if ($access['roles'] !== NULL || $access['users'] !== NULL) {
+      return $this->checkAccessValues($access['roles'], $access['users'], $account);
     }
 
     $item = $this->getAlbumMediaItemFromRow($row);
@@ -1497,20 +1485,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $account = \Drupal::currentUser();
 
     // 1. Fast path: access columns selected directly in the view row.
-    $roles_key = 'media_field_data_node__field_media_album_av_media_allowed_roles';
-    $users_key = 'media_field_data_node__field_media_album_av_media_allowed_users';
-    $gallery_key = 'media_field_data_node__field_media_album_av_media_in_album_gallery';
+    $access = $this->getRowAccessData($row);
 
-    $allowed_roles_json = $row->$roles_key ?? NULL;
-    $allowed_users_json = $row->$users_key ?? NULL;
-    $in_gallery = $row->$gallery_key ?? NULL;
-
-    if ($allowed_roles_json !== NULL || $allowed_users_json !== NULL || $in_gallery !== NULL) {
+    if ($access['roles'] !== NULL || $access['users'] !== NULL || $access['gallery'] !== NULL) {
       // Per-album gallery flag: 0 = hidden in this album.
-      if ($in_gallery !== NULL && $in_gallery !== '' && !(bool) $in_gallery) {
+      if ($access['gallery'] !== NULL && $access['gallery'] !== '' && !(bool) $access['gallery']) {
         return FALSE;
       }
-      return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
+      return $this->checkAccessValues($access['roles'], $access['users'], $account);
     }
 
     // 2. Fallback: read the field item from the parent entity.

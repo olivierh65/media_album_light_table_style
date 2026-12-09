@@ -775,29 +775,6 @@
   font-size: 0.8em;
 }
 
-.gu-mirror {
-  position: fixed !important;
-  margin: 0 !important;
-  z-index: 9999 !important;
-  opacity: 0.8;
-  pointer-events: none;
-  flex: 0 0 calc(100% / 6 - 0.5rem);
-}
-
-.gu-hide {
-  display: none !important;
-}
-
-.gu-transit {
-  opacity: 0.2;
-}
-
-.gu-unselectable {
-  -webkit-user-select: none !important;
-  user-select: none !important;
-}
-
-
 .media-drop-thumbnail,
 .media-light-table-thumbnail {
   display: flex;
