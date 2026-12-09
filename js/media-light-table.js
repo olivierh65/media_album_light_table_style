@@ -1,6 +1,13 @@
 (function ($, Drupal, drupalSettings, once) {
   "use strict";
 
+  // Sortable's multiDrag plugin clears the active selection whenever a drag
+  // starts on an unselected item, even if that selection belongs to another
+  // list (see dragStartGlobal in MultiDrag.js). Keep the elements that were
+  // selected before the drag so they can be restored without patching the
+  // vendored Sortable.js library.
+  let dragSelectionSnapshot = [];
+
   Drupal.behaviors.sortableFlexGrid = {
     attach: function (context, settings) {
       // ========================================
@@ -10,9 +17,20 @@
         return;
       }
       const sortableInstances = [];
+      const selectedClass =
+        settings?.dragtool?.lightTable?.selectedClass ?? "selected";
+      const mediaItemSelector =
+        "." +
+        (settings?.dragtool?.lightTable?.mediaItem ??
+          "media-light-table-media-item");
+      const gridContainerSelector =
+        "." +
+        (settings?.dragtool?.lightTable?.gridContainer ??
+          "js-draggable-flexgrid");
+
       once(
         "sortable-flexgrid",
-        "." + (settings?.dragtool?.lightTable?.gridContainer ?? "js-draggable-flexgrid"),
+        gridContainerSelector,
         context,
       ).forEach(function (grid) {
         console.log("Initializing Sortable on grid:", grid);
@@ -30,6 +48,22 @@
           albumGroups.length === 0 ||
           albumGroups.some((id) => groupClass === `album-group-${id}`);
 
+        // Capture the selection before Sortable's dragStartGlobal clears it.
+        // The listener runs in capture phase so the snapshot is taken before
+        // Sortable handles the same pointerdown.
+        grid.addEventListener(
+          "pointerdown",
+          function () {
+            const viewRoot = grid.closest("[data-view-id]") || document;
+            dragSelectionSnapshot = Array.from(
+              viewRoot.querySelectorAll(
+                `${mediaItemSelector}.${selectedClass}`,
+              ),
+            );
+          },
+          true,
+        );
+
         // Initialiser Sortable sur le conteneur
         const sortable = Sortable.create(grid, {
           ...(settings?.dragtool?.sortable?.options ?? {}),
@@ -38,7 +72,7 @@
           // Multi-drag support for selected items
           multiDrag: true,
           avoidImplicitDeselect: true,
-          selectedClass: settings?.dragtool?.lightTable?.selectedClass ?? "selected",
+          selectedClass: selectedClass,
           // filter: '.zoom-icon, .media-light-table-name-field, .media-light-table-info-wrapper',
           // preventOnFilter: false,
           // Called when dragging element changes position
@@ -63,6 +97,11 @@
             if (thumbnailEl && !thumbnailEl.dataset.origTermid) {
               thumbnailEl.dataset.origTermid = thumbnailEl.dataset.termid;
             }
+
+            // Restore the visual selection immediately; the internal
+            // multi-drag state is restored on end, once Sortable has finished
+            // its drag lifecycle.
+            restoreCrossGroupSelection(evt, false);
           },
           onEnd: function (evt) {
             // On utilise onEnd, mais on ajoute un log de sécurité
@@ -81,6 +120,7 @@
             console.log("!!! VICTOIRE : onEnd capturé via DOM Event !!!");
 
             updateOnEnd(evt);
+            restoreCrossGroupSelection(evt, true);
           },
           true,
         );
@@ -93,6 +133,67 @@
           sortable: sortable,
         });
       });
+
+      /**
+       * Restores a selection cleared by Sortable during a drag from another
+       * list.
+       *
+       * The visual classes are restored on drag start. Sortable's internal
+       * multi-drag state is restored only on drag end, because restoring it
+       * during the drag would make MultiDrag move or remove those elements.
+       *
+       * @param {Object} evt
+       *   Sortable start/end event.
+       * @param {boolean} restoreInternal
+       *   Whether Sortable's internal multi-drag selection must be restored.
+       */
+      function restoreCrossGroupSelection(evt, restoreInternal) {
+        const sourceGrid = evt.from;
+        const draggedItem = evt.item;
+
+        // Same-list drags and drags of an already selected item are managed
+        // by Sortable itself.
+        if (
+          !sourceGrid ||
+          !draggedItem ||
+          draggedItem.classList.contains(selectedClass)
+        ) {
+          dragSelectionSnapshot = [];
+          return;
+        }
+
+        dragSelectionSnapshot.forEach(function (item) {
+          if (!item.isConnected) return;
+
+          const itemGrid = item.closest(gridContainerSelector);
+          if (!itemGrid || itemGrid === sourceGrid) return;
+
+          const itemSortable = itemGrid._sortableInstance;
+          if (!itemSortable) return;
+
+          if (restoreInternal) {
+            // Restore Sortable's internal multi-drag selection only after the
+            // drag, so MultiDrag cannot move or remove these elements.
+            Sortable.utils.select(item);
+          } else {
+            // Clear any stale internal selection before Sortable continues
+            // the drag. This is required when multiDragSortable was never set
+            // (for example when items were selected through
+            // Sortable.utils.select): MultiDrag would otherwise keep them in
+            // multiDragElements and remove them from the DOM while dragging
+            // another list.
+            Sortable.utils.deselect(item);
+          }
+
+          if (!item.classList.contains(selectedClass)) {
+            item.classList.add(selectedClass);
+          }
+        });
+
+        if (restoreInternal) {
+          dragSelectionSnapshot = [];
+        }
+      }
 
       function updateOnEnd(evt) {
         const fromTermId = evt.from.dataset.termid;
