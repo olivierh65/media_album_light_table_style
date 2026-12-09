@@ -276,13 +276,13 @@
       function getBaseTop() {
         // Drupal Toolbar définit --drupal-displace-offset-top sur <html>/<body>
         // après l'initialisation de la page. On la relit à chaque calcul.
-        let offset = parseFloat(
+        let offset = Number.parseFloat(
           getComputedStyle(document.documentElement).getPropertyValue(
             "--drupal-displace-offset-top",
           ),
         );
         if (Number.isNaN(offset)) {
-          offset = parseFloat(
+          offset = Number.parseFloat(
             getComputedStyle(document.body).getPropertyValue(
               "--drupal-displace-offset-top",
             ),
