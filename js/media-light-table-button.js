@@ -253,37 +253,24 @@
         });
       });
 
-      // Gérer le scroll et la fermeture des popups déplacés
-      window.addEventListener("scroll", function () {
+      // Repositionner les popups déplacés vers le body (scroll / resize).
+      function repositionMovedPopups() {
         document
           .querySelectorAll(
             ".media-drop-info-popup, .media-light-table-info-popup",
           )
           .forEach(function (p) {
             if (p.style.display === "block" && p.parentElement === document.body) {
-              // Mettre à jour la position du popup au scroll
               const wrapper = p._originalWrapper;
               if (wrapper) {
                 positionInfoPopup(p, wrapper);
               }
             }
           });
-      });
+      }
 
-      window.addEventListener("resize", function () {
-        document
-          .querySelectorAll(
-            ".media-drop-info-popup, .media-light-table-info-popup",
-          )
-          .forEach(function (p) {
-            if (p.style.display === "block" && p.parentElement === document.body) {
-              const wrapper = p._originalWrapper;
-              if (wrapper) {
-                positionInfoPopup(p, wrapper);
-              }
-            }
-          });
-      });
+      window.addEventListener("scroll", repositionMovedPopups);
+      window.addEventListener("resize", repositionMovedPopups);
 
       // Fermer tous les popups si on clique ailleurs
       document.addEventListener("click", function (e) {
