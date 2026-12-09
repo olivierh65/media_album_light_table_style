@@ -194,7 +194,7 @@
     selects.forEach(function (select) {
       if (select.value !== '') {
         groupingConfig.push({
-          level: parseInt(select.getAttribute('data-level')),
+          level: Number.parseInt(select.getAttribute('data-level'), 10),
           field: select.value
         });
       }

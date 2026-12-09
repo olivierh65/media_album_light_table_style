@@ -34,7 +34,7 @@
         const $trigger = $item.find('.media-drop-zoom-trigger, .media-light-table-zoom-trigger');
 
         if ($trigger.length) {
-          const mediaId = parseInt($trigger.data('media-id') || $item.find('[data-media-id]').first().data('media-id'), 10);
+          const mediaId = Number.parseInt($trigger.data('media-id') || $item.find('[data-media-id]').first().data('media-id'), 10);
           if (mediaId > 0) {
             self.mediaIds.push(mediaId);
             $item.data('media-index', index);
@@ -150,7 +150,7 @@
 
         const $wrapper = $(this).closest('.media-light-table-info-wrapper');
         const $popup   = $wrapper.find('.media-light-table-info-popup');
-        const mediaId  = parseInt($wrapper.data('media-id'), 10);
+        const mediaId  = Number.parseInt($wrapper.data('media-id'), 10);
 
         // Toggle : si déjà ouvert, fermer.
         if ($wrapper.hasClass('popup-open')) {

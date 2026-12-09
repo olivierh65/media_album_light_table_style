@@ -2,6 +2,8 @@
 
 namespace Drupal\media_album_light_table_style\Plugin\views\style;
 
+use Drupal\node\NodeInterface;
+use Drupal\media_album_av\Service\SecureTokenService;
 use Drupal\media\MediaInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -637,13 +639,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
           $album_grp_id = rand();
           $action_form = NULL;
           if (!$this->globalActions) {
-            $action_form = \Drupal::formBuilder()->getForm(
-            MediaLightTableActionsForm::class,
-            $album_grp_id,
-            $this->mediaActionService->getAvailableActions(),
-            $this->options['use_actions'] ?? 1,
-            $this->options['use_save_reorg'] ?? 0
-            );
+            $action_form = $this->buildActionsForm($album_grp_id);
           }
           $build['#groups'][] = [
             'group_title' => '',
@@ -756,7 +752,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // 1. Préparer les éléments de sécurité uniques pour ce rendu.
     $render_id = Crypt::randomBytesBase64(8);
     $account = \Drupal::currentUser();
-    $s_token = \Drupal\media_album_av\Service\SecureTokenService::generateTokenStatic($render_id, $account);
+    $s_token = SecureTokenService::generateTokenStatic($render_id, $account);
 
     // 2. Injecter récursivement via la méthode privée.
     $this->injectSecurityTokens($build['#groups'], $s_token, $render_id);
@@ -767,14 +763,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     return $build;
   }
 
-  /**
-   * Get the media image URL for a given row index and field ID.
-   *
-   * Used in the Twig template.
-   *
-   * @param int $index
-   *   The row index.
-   */
   /**
    * Retourne toutes les informations pertinentes d'un media.
    *
@@ -876,43 +864,18 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
             $entity_type_id = $entity->getEntityTypeId();
             $field_entity_type = $entity_type_id;
 
-            // Use entity_field.manager service to get field definitions.
-            $field_manager = \Drupal::service('entity_field.manager');
-            $field_definitions = $field_manager->getFieldDefinitions($entity_type_id, $entity->bundle());
-
             // Check if the field exists on the main entity.
-            if (isset($field_definitions[$grouping_field])) {
-              $field_def = $field_definitions[$grouping_field];
-              $field_type = $field_def->getType();
-              $field_name = $field_def->getName();
-
-              // If it's an entity_reference, get the target type.
-              if ($field_type === 'entity_reference' || $field_type === 'media_album_media_reference') {
-                $field_settings = $field_def->getSettings();
-                $field_target_type = $field_settings['target_type'] ?? NULL;
-
-                // Si c'est une taxonomie, récupérer le label du vocabulaire.
-                if ($field_target_type === 'taxonomy_term') {
-                  $handler_settings = $field_settings['handler_settings'] ?? [];
-                  $vocab_target_bundles = $handler_settings['target_bundles'] ?? [];
-
-                  if (!empty($vocab_target_bundles)) {
-                    $vocabulary_id = reset($vocab_target_bundles);
-                    $vocabulary = Vocabulary::load($vocabulary_id);
-
-                    if ($vocabulary) {
-                      $grouping_label = $vocabulary->label();
-                    }
-                  }
-                }
-              }
-
-              // Fallback : utiliser le label du champ lui-même.
-              if (!isset($grouping_label)) {
-                $grouping_label = $field_def->getLabel();
-              }
+            $field_info = $this->getFieldDefinitionData($grouping_field, $entity);
+            if ($field_info) {
+              $field_type = $field_info['type'];
+              $field_name = $field_info['name'];
+              $field_target_type = $field_info['target_type'];
+              $grouping_label = $field_info['label'];
             }
             else {
+              // Use entity_field.manager service to get field definitions.
+              $field_manager = \Drupal::service('entity_field.manager');
+
               // Try to check if it's a field on a related entity (via relationship).
               $handlers = $this->view->getHandlers('field');
               if (!empty($handlers[$grouping_field])) {
@@ -959,16 +922,11 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
                                   );
 
                                   if ($field_config) {
-                                    $handler_settings = $field_config->getSetting('handler_settings');
-                                    $vocab_target_bundles = $handler_settings['target_bundles'] ?? [];
-
-                                    if (!empty($vocab_target_bundles)) {
-                                      $vocabulary_id = reset($vocab_target_bundles);
-                                      $vocabulary = Vocabulary::load($vocabulary_id);
-
-                                      if ($vocabulary) {
-                                        $grouping_label = $vocabulary->label();
-                                      }
+                                    $label = $this->getVocabularyLabelFromHandlerSettings(
+                                      $field_config->getSetting('handler_settings') ?? []
+                                    );
+                                    if ($label !== NULL) {
+                                      $grouping_label = $label;
                                     }
                                   }
                                 }
@@ -1036,16 +994,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       ];
 
       if ($depth == 0 && !$this->globalActions) {
-        // 1. On récupère le rendu du mini-formulaire
-        $action_form = \Drupal::formBuilder()->getForm(
-          MediaLightTableActionsForm::class,
-          $album_grp,
-          $this->mediaActionService->getAvailableActions(),
-          $this->options['use_actions'] ?? 1,
-          $this->options['use_save_reorg'] ?? 0
-          );
-        // On passe le formulaire au Twig.
-        $group_item['info_action'] = $action_form;
+        // 1. On récupère le rendu du mini-formulaire.
+        $group_item['info_action'] = $this->buildActionsForm($album_grp);
       }
       // Check if this group contains rows (final results)
       if (isset($group_data['rows']) && is_array($group_data['rows']) && !empty($group_data['rows'])) {
@@ -1084,6 +1034,110 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     }
 
     return $processed;
+  }
+
+  /**
+   * Gets metadata for a field defined on an entity.
+   *
+   * @param string $field_name
+   *   The field machine name.
+   * @param object $entity
+   *   The entity to inspect.
+   *
+   * @return array|null
+   *   An array with definition, entity_type, type, name, target_type and label
+   *   keys, or NULL when the field is not defined on the entity.
+   */
+  private function getFieldDefinitionData(string $field_name, $entity): ?array {
+    if (!$field_name || !$entity) {
+      return NULL;
+    }
+
+    $entity_type_id = $entity->getEntityTypeId();
+    $field_manager = \Drupal::service('entity_field.manager');
+    $field_definitions = $field_manager->getFieldDefinitions($entity_type_id, $entity->bundle());
+    if (!isset($field_definitions[$field_name])) {
+      return NULL;
+    }
+
+    $field_def = $field_definitions[$field_name];
+    $field_type = $field_def->getType();
+    $target_type = NULL;
+    $label = $field_def->getLabel();
+
+    // If it's an entity_reference, get the target type and vocabulary label.
+    if ($field_type === 'entity_reference' || $field_type === 'media_album_media_reference') {
+      $settings = $field_def->getSettings();
+      $target_type = $settings['target_type'] ?? NULL;
+
+      if ($target_type === 'taxonomy_term') {
+        $label = $this->getVocabularyLabelFromFieldSettings($settings) ?? $label;
+      }
+    }
+
+    return [
+      'definition' => $field_def,
+      'entity_type' => $entity_type_id,
+      'type' => $field_type,
+      'name' => $field_def->getName(),
+      'target_type' => $target_type,
+      'label' => $label,
+    ];
+  }
+
+  /**
+   * Resolves a vocabulary label from entity reference handler settings.
+   *
+   * @param array $handler_settings
+   *   The entity reference handler settings.
+   *
+   * @return string|null
+   *   The vocabulary label, or NULL when it cannot be resolved.
+   */
+  private function getVocabularyLabelFromHandlerSettings(array $handler_settings): ?string {
+    $target_bundles = $handler_settings['target_bundles'] ?? [];
+    if (empty($target_bundles)) {
+      return NULL;
+    }
+
+    $vocabulary = Vocabulary::load(reset($target_bundles));
+    return $vocabulary ? $vocabulary->label() : NULL;
+  }
+
+  /**
+   * Resolves a vocabulary label from an entity reference field's settings.
+   *
+   * @param array $field_settings
+   *   The entity reference field settings.
+   *
+   * @return string|null
+   *   The vocabulary label, or NULL when it cannot be resolved.
+   */
+  private function getVocabularyLabelFromFieldSettings(array $field_settings): ?string {
+    if (($field_settings['target_type'] ?? NULL) !== 'taxonomy_term') {
+      return NULL;
+    }
+
+    return $this->getVocabularyLabelFromHandlerSettings($field_settings['handler_settings'] ?? []);
+  }
+
+  /**
+   * Builds the actions toolbar form for an album group.
+   *
+   * @param int|string $album_group_id
+   *   The album group identifier.
+   *
+   * @return array
+   *   The rendered form build array.
+   */
+  private function buildActionsForm($album_group_id): array {
+    return \Drupal::formBuilder()->getForm(
+      MediaLightTableActionsForm::class,
+      $album_group_id,
+      $this->mediaActionService->getAvailableActions(),
+      $this->options['use_actions'] ?? 1,
+      $this->options['use_save_reorg'] ?? 0
+    );
   }
 
   /**
@@ -1344,7 +1398,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     ];
     $mid = (int) $media->id();
     $node = NULL;
-    if (isset($row->_entity) && $row->_entity instanceof \Drupal\node\NodeInterface) {
+    if (isset($row->_entity) && $row->_entity instanceof NodeInterface) {
       $node = $row->_entity;
     }
     elseif ($nid) {
@@ -1369,6 +1423,30 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     }
     $info['has_restriction'] = !empty($info['roles']) || $info['users_count'] > 0 || !$info['in_gallery'];
     return $info;
+  }
+
+  /**
+   * Gets the album media field item matching the row's media ID.
+   *
+   * @param object $row
+   *   The view row containing media access data.
+   *
+   * @return \Drupal\Core\Field\FieldItemInterface|null
+   *   The matching field item, or NULL when it cannot be found.
+   */
+  protected function getAlbumMediaItemFromRow($row) {
+    $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
+    if (!$mid || !isset($row->_entity) || !$row->_entity->hasField('field_media_album_av_media')) {
+      return NULL;
+    }
+
+    foreach ($row->_entity->get('field_media_album_av_media') as $item) {
+      if ((int) ($item->target_id ?? 0) === (int) $mid) {
+        return $item;
+      }
+    }
+
+    return NULL;
   }
 
   /**
@@ -1398,16 +1476,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       return $this->checkAccessValues($allowed_roles_json, $allowed_users_json, $account);
     }
 
-    $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
-    if ($mid && isset($row->_entity) && $row->_entity->hasField('field_media_album_av_media')) {
-      foreach ($row->_entity->get('field_media_album_av_media') as $item) {
-        if ((int) ($item->target_id ?? 0) === (int) $mid) {
-          if (method_exists($item, 'access')) {
-            return $item->access($account);
-          }
-          return TRUE;
-        }
-      }
+    $item = $this->getAlbumMediaItemFromRow($row);
+    if ($item && method_exists($item, 'access')) {
+      return $item->access($account);
     }
 
     return TRUE;
@@ -1445,26 +1516,20 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // 2. Fallback: read the field item from the parent entity.
     // The row carries the mid via the relationship join; match it against
     // the album's field_media_album_av_media items.
-    $mid = $row->media_field_data_node__field_media_album_av_media_mid ?? NULL;
-    if ($mid && isset($row->_entity) && $row->_entity->hasField('field_media_album_av_media')) {
-      foreach ($row->_entity->get('field_media_album_av_media') as $item) {
-        if ((int) ($item->target_id ?? 0) === (int) $mid) {
-          if (method_exists($item, 'isInAlbumGallery') && !$item->isInAlbumGallery()) {
-            return FALSE;
-          }
-          if (method_exists($item, 'access')) {
-            return $item->access($account);
-          }
-          // Legacy entity_reference item without access columns: public.
-          return TRUE;
-        }
+    $item = $this->getAlbumMediaItemFromRow($row);
+    if ($item) {
+      if (method_exists($item, 'isInAlbumGallery') && !$item->isInAlbumGallery()) {
+        return FALSE;
       }
+      if (method_exists($item, 'access')) {
+        return $item->access($account);
+      }
+      // Legacy entity_reference item without access columns: public.
     }
 
     // No restriction found: public by default.
     return TRUE;
   }
-
 
   /**
    * Checks decoded access values against an account.
@@ -1543,45 +1608,24 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   }
 
   /**
+   * Gets the display label for a field.
    *
+   * @param string $field_name
+   *   The field machine name.
+   * @param object $entity
+   *   The entity the field belongs to.
+   *
+   * @return string
+   *   The field label.
    */
   protected function getFieldLabel($field_name, $entity) {
     $grouping_field = $field_name;
     $grouping_label = NULL;
     if ($grouping_field && $entity) {
-      $entity_type_id = $entity->getEntityTypeId();
-      $field_manager = \Drupal::service('entity_field.manager');
-      $field_definitions = $field_manager->getFieldDefinitions($entity_type_id, $entity->bundle());
-
       // Vérifier si le champ existe sur l'entité principale.
-      if (isset($field_definitions[$grouping_field])) {
-        $field_def = $field_definitions[$grouping_field];
-        $field_type = $field_def->getType();
-
-        // Pour une taxonomie (entity_reference vers taxonomy_term)
-        if ($field_type === 'entity_reference' || $field_type === 'media_album_media_reference') {
-          $settings = $field_def->getSettings();
-
-          if (($settings['target_type'] ?? NULL) === 'taxonomy_term') {
-            // Récupérer le vocabulaire cible.
-            $handler_settings = $settings['handler_settings'] ?? [];
-            $target_bundles = $handler_settings['target_bundles'] ?? [];
-
-            if (!empty($target_bundles)) {
-              $vocabulary_id = reset($target_bundles);
-              $vocabulary = Vocabulary::load($vocabulary_id);
-              $grouping_label = $vocabulary ? $vocabulary->label() : $field_def->getLabel();
-            }
-          }
-          else {
-            // Autre type de référence d'entité.
-            $grouping_label = $field_def->getLabel();
-          }
-        }
-        else {
-          // Autre type de champ (texte, nombre, etc.)
-          $grouping_label = $field_def->getLabel();
-        }
+      $field_info = $this->getFieldDefinitionData($grouping_field, $entity);
+      if ($field_info) {
+        $grouping_label = $field_info['label'];
       }
       // Sinon, essayer de récupérer depuis une relation (votre code existant)
       else {

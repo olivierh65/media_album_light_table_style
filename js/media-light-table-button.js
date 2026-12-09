@@ -38,6 +38,31 @@
         popup.style.visibility = "visible";
       }
 
+      /**
+       * Hides an info popup, resets its inline positioning and moves it back
+       * to its original wrapper when it was reparented to the body.
+       */
+      function resetInfoPopup(popup, wrapper) {
+        popup.style.display = "none";
+        popup.style.position = "";
+        popup.style.top = "";
+        popup.style.left = "";
+        popup.style.transform = "";
+        popup.style.zIndex = "";
+        popup.style.visibility = "";
+        popup.style.maxWidth = "";
+        popup.style.overflowY = "";
+        popup.style.maxHeight = "";
+
+        if (popup.parentElement === document.body) {
+          const originalWrapper = wrapper || popup._originalWrapper;
+          if (originalWrapper) {
+            originalWrapper.appendChild(popup);
+            delete popup._originalWrapper;
+          }
+        }
+      }
+
       // ========================================
       // POPUP - Gestion du menu "Plus..."
       // ========================================
@@ -94,47 +119,19 @@
                 }
 
                 if (p && p.style.display === "block") {
-                  p.style.display = "none";
-                  p.style.position = "";
-                  p.style.top = "";
-                  p.style.left = "";
-                  p.style.transform = "";
-                  p.style.zIndex = "";
-                  p.style.visibility = "";
-                  p.style.maxWidth = "";
-                  p.style.overflowY = "";
-                  p.style.maxHeight = "";
-                  // Remettre le popup dans son conteneur d'origine
-                  if (p.parentElement === document.body) {
-                    w.appendChild(p);
-                    delete p._originalWrapper;
-                  }
+                  resetInfoPopup(p, w);
                 }
               }
             });
 
           if (popup.style.display === "block") {
-            popup.style.display = "none";
+            resetInfoPopup(popup, wrapper);
             wrapper.style.zIndex = "";
-            popup.style.position = "";
-            popup.style.top = "";
-            popup.style.left = "";
-            popup.style.transform = "";
-            popup.style.zIndex = "";
-            popup.style.visibility = "";
-            popup.style.maxWidth = "";
-            popup.style.overflowY = "";
-            popup.style.maxHeight = "";
-            // Remettre le popup dans son conteneur d'origine
-            if (popup.parentElement === document.body) {
-              wrapper.appendChild(popup);
-              delete popup._originalWrapper;
-            }
           } else {
             // For light table wrappers, load popup content through AJAX callback
             // instead of embedding sensitive values in HTML.
             if (wrapper.classList.contains("media-light-table-info-wrapper")) {
-              const mediaId = parseInt(wrapper.getAttribute("data-media-id") || "0", 10);
+              const mediaId = Number.parseInt(wrapper.getAttribute("data-media-id") || "0", 10);
               const isLoaded = wrapper.getAttribute("data-popup-loaded") === "1";
 
               if (mediaId > 0 && !isLoaded) {
@@ -252,21 +249,7 @@
         });
 
         popup.addEventListener("click", function () {
-          popup.style.display = "none";
-          popup.style.position = "";
-          popup.style.top = "";
-          popup.style.left = "";
-          popup.style.transform = "";
-          popup.style.zIndex = "";
-          popup.style.visibility = "";
-          popup.style.maxWidth = "";
-          popup.style.overflowY = "";
-          popup.style.maxHeight = "";
-          // Remettre le popup dans son conteneur d'origine
-          if (popup.parentElement === document.body) {
-            wrapper.appendChild(popup);
-            delete popup._originalWrapper;
-          }
+          resetInfoPopup(popup, wrapper);
         });
       });
 
@@ -314,25 +297,7 @@
               ".media-drop-info-popup, .media-light-table-info-popup",
             )
             .forEach(function (p) {
-              p.style.display = "none";
-              p.style.position = "";
-              p.style.top = "";
-              p.style.left = "";
-              p.style.transform = "";
-              p.style.zIndex = "";
-              p.style.visibility = "";
-              p.style.maxWidth = "";
-              p.style.overflowY = "";
-              p.style.maxHeight = "";
-              // Remettre les popups déplacés dans leur conteneur d'origine
-              if (p.parentElement === document.body) {
-                // Chercher le wrapper d'origine stocké
-                const originalWrapper = p._originalWrapper;
-                if (originalWrapper) {
-                  originalWrapper.appendChild(p);
-                  delete p._originalWrapper;
-                }
-              }
+              resetInfoPopup(p, p._originalWrapper);
             });
         }
       });
