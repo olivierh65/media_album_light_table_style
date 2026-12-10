@@ -1158,11 +1158,18 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    * Available toolbar actions, honouring this style's options.
    *
    * Only the curated light-table actions are proposed (in this order):
-   * Move to Album, Add to Album, Sort media, Highlight similar images,
+   * Move to Album, Add to Album, Set album access rights (album editor
+   * context only — see below), Sort media, Highlight similar images,
    * Extract EXIF data. Other configurable media actions (bulk edit,
-   * set-access, move-to-directory, add-to-node…) stay available to
-   * their own contexts but are not offered here — per-media access
-   * rights remain the lock button's job, not the toolbar's.
+   * move-to-directory, add-to-node…) stay available to their own
+   * contexts but are not offered here.
+   *
+   * Set-access is excluded in the media_drop manage view: there is no
+   * album context there (directory-grouped deposits, the per-media
+   * lock button is hidden too), so the action could only fail with
+   * "Album not found". In the album editor it stays, for one or more
+   * selected medias of an album (the actions form already drops it
+   * from the single global toolbar spanning several albums).
    *
    * The "Highlight similar images" action (media_album_av_phash plugin)
    * is only listed when the style option is enabled; the plugin itself
@@ -1176,10 +1183,17 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $whitelist = [
       'media_drop_move_to_album',
       'media_drop_add_to_album',
+    ];
+    // Album-bound action: keep it in album contexts (editor), drop it
+    // in media_drop's directory-grouped management view.
+    if ($this->view->id() !== 'media_drop_manage') {
+      $whitelist[] = 'media_album_av_set_access';
+    }
+    $whitelist = array_merge($whitelist, [
       'media_drop_sort_media',
       'media_album_av_phash_highlight_similar',
       'media_drop_extract_exif',
-    ];
+    ]);
     $filtered = [];
     foreach ($whitelist as $action_id) {
       if (isset($actions[$action_id])) {
