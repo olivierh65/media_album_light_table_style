@@ -11,6 +11,7 @@ media-light-table:
       css/media-light-table-manage-image.css: {}
       css/media-light-table-selection.css: {}
       css/media-light-table-roles.css: {}
+      css/media-light-table-phash.css: {}
   js:
     js/media-light-table-manage-image.js: {}
     js/media-light-table-button.js: {}
@@ -21,6 +22,7 @@ media-light-table:
     js/media-light-table-edit-modal.js: {}
     js/media-light-table-gallery-toggle.js: {}
     js/media-light-table-roles.js: {}
+    js/media-light-table-phash.js: {}
     js/media-light-table-menu-debug.js: {}
   dependencies:
     - core/drupal

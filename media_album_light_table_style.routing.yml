@@ -64,3 +64,26 @@ media_light_table_media_access_save:
   requirements:
     _permission: 'administer media'
     media_id: \d+
+
+# Mise en évidence des images similaires (pHash) — action globale album.
+# Le permission 'administer media' est le même que les autres endpoints
+# de la light table ; l'accès update à l'album est revérifié dans le
+# contrôleur. Sans le module media_album_av_phash, réponse 503.
+media_light_table_phash_album:
+  path: '/media-light-table/phash-album/{album_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::highlightPhashAlbum'
+  requirements:
+    _permission: 'administer media'
+    album_id: \d+
+
+# Mise en évidence des images similaires à un média donné (album_id en POST).
+media_light_table_phash_similar:
+  path: '/media-light-table/phash-similar/{media_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::highlightPhashSimilar'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+

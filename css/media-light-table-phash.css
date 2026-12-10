@@ -1,0 +1,50 @@
+/**
+ * Styles for the perceptual-hash similarity highlighting.
+ *
+ * Highlighted medias get a frame in their cluster colour (inline
+ * --phash-cluster-color custom property set by JS, one colour per
+ * cluster number) and a badge showing that number on the thumbnail:
+ * medias sharing the same colour/number are visually similar.
+ */
+
+.media-light-table-media-item.phash-similar {
+  outline: 4px solid var(--phash-cluster-color, #888);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 4px var(--phash-cluster-color, #888);
+}
+
+.media-light-table-thumbnail-field {
+  position: relative;
+}
+
+/* Similarity badge: immediately right of the selection tag (see
+   media-light-table-selection.css), clearly clear of it and of the left
+   menu buttons. The badge is appended to the item itself, so its offset
+   is measured from the item's left edge — the same origin as the
+   selection tag: left menu column + gap + selection tag + two gaps. */
+.media-light-table-phash-badge {
+  position: absolute;
+  top: 0.2rem;
+  left: calc(var(--mlt-left-menu-width, calc(0.2rem + 1.5rem)) + var(--mlt-selection-tag-size, 24px) + var(--mlt-tags-gap, 0.25rem) * 3);
+  z-index: 2;
+  min-width: 1.4rem;
+  height: 1.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--phash-cluster-color, #888);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.media-light-table-phash-trigger {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.media-light-table-phash-trigger.phash-similar-source {
+  color: var(--phash-cluster-color, inherit);
+}

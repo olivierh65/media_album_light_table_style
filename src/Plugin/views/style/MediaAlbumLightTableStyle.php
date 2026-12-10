@@ -161,6 +161,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['use_actions'] = ['default' => TRUE];
     $options['use_save_reorg'] = ['default' => TRUE];
     $options['use_global_actions'] = ['default' => FALSE];
+    // Highlighting of visually similar images (optional pHash submodule).
+    $options['use_phash_similarity'] = ['default' => TRUE];
+    $options['phash_similarity_threshold'] = ['default' => 10];
 
     // CSS class/selector overrides.
     $options['css_selectors'] = [
@@ -330,6 +333,26 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['use_global_actions'] ?? FALSE,
       '#description' => $this->t('Selected media from all groups are handled by one actions toolbar instead of one toolbar per group. Only relevant when the view displays several groups (multiple albums, taxonomy groups or directories): with a single group, the toolbar is the same in both modes.'),
       '#parents' => ['style_options', 'use_global_actions'],
+    ];
+
+    $form['options']['use_phash_similarity'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Highlight visually similar images'),
+      '#default_value' => $this->options['use_phash_similarity'] ?? TRUE,
+      '#description' => $this->t('Adds the "Highlight similar images" action to the actions toolbar (requires a selection; similar images of the album get a same-colour frame + cluster number, order unchanged) and a per-media button finding the images similar to that media. Requires the optional media_album_av_phash module (perceptual fingerprints); has no effect when it is disabled.'),
+      '#parents' => ['style_options', 'use_phash_similarity'],
+    ];
+
+    $form['options']['phash_similarity_threshold'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Similarity threshold (Hamming distance)'),
+      // A stored empty/non-numeric value (views saved before this option
+      // existed) must fall back to the default 10, not to 0.
+      '#default_value' => is_numeric($this->options['phash_similarity_threshold'] ?? NULL) ? (int) $this->options['phash_similarity_threshold'] : 10,
+      '#min' => 0,
+      '#max' => 64,
+      '#description' => $this->t('Two images are similar when their 64-bit perceptual fingerprints differ by at most this many bits (0 = identical, 10 = near-duplicates / burst shots, the default).'),
+      '#parents' => ['style_options', 'phash_similarity_threshold'],
     ];
 
     // Récupérer tous les champs disponibles.
@@ -646,7 +669,25 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $build['#grouped_fields'] = $this->getGroupedFields();
 
     // Load available actions for media.
-    $build['#available_actions'] = $this->mediaActionService->getAvailableActions();
+    $build['#available_actions'] = $this->getAvailableActions();
+
+    // Images similaires (pHash) : fonctionnalité optionnelle, active
+    // seulement si l'option du style est cochée ET si le sous-module
+    // media_album_av_phash est activé.
+    $phash_enabled = !empty($this->options['use_phash_similarity'])
+      && \Drupal::moduleHandler()->moduleExists('media_album_av_phash');
+    $build['#phash_similarity_enabled'] = $phash_enabled;
+    $build['#options']['phash_similarity_enabled'] = $phash_enabled;
+    $build['#attached']['drupalSettings']['mediaLightTablePhash'] = [
+      'enabled' => $phash_enabled,
+      // Default 10 when the stored option is empty/non-numeric (views
+      // saved before the option existed), clamped to 0..64 otherwise.
+      'threshold' => is_numeric($this->options['phash_similarity_threshold'] ?? NULL)
+        ? max(0, min(64, (int) $this->options['phash_similarity_threshold']))
+        : 10,
+      'albumEndpoint' => '/media-light-table/phash-album/',
+      'similarEndpoint' => '/media-light-table/phash-similar/',
+    ];
 
     // Bandeau d'actions unique pour l'ensemble des groupes/répertoires.
     if ($this->globalActions) {
@@ -1107,10 +1148,28 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     return \Drupal::formBuilder()->getForm(
       MediaLightTableActionsForm::class,
       $album_group_id,
-      $this->mediaActionService->getAvailableActions(),
+      $this->getAvailableActions(),
       $this->options['use_actions'] ?? 1,
       $this->options['use_save_reorg'] ?? 0
     );
+  }
+
+  /**
+   * Available toolbar actions, honouring this style's options.
+   *
+   * The "Highlight similar images" action (media_album_av_phash plugin)
+   * is only listed when the style option is enabled; the plugin itself
+   * also only exists when the optional submodule is enabled.
+   *
+   * @return array
+   *   Action definitions keyed by action id.
+   */
+  private function getAvailableActions(): array {
+    $actions = $this->mediaActionService->getAvailableActions();
+    if (empty($this->options['use_phash_similarity'])) {
+      unset($actions['media_album_av_phash_highlight_similar']);
+    }
+    return $actions;
   }
 
   /**
