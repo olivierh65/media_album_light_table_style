@@ -446,6 +446,16 @@
       };
     },
 
+    // Referenced by SetAlbumAccessAction (prepare_js_function =
+    // "prepareAccessData") but never defined: the AJAX prepare step
+    // found no function, sent no prepared_media_data, and the action
+    // dialog answered "No media selected" despite a valid selection.
+    // The access action consumes the same payload shape as a generic
+    // action (selected_items carrying media_id + nid of the album).
+    prepareAccessData: function (albumGrp) {
+      return window.MediaAlbumFunctions.prepareActionData(albumGrp);
+    },
+
     reorderMediaByIds: function (albumGrp, orderedIds) {
       if (!albumGrp || !orderedIds?.length) return false;
 
