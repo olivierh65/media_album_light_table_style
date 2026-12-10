@@ -17,15 +17,17 @@
   box-sizing: border-box;
 }
 
+/* Selection tag: immediately right of the left menu buttons column
+   (not on top of them), aligned with the first button row. */
 .media-light-table-media-item.selected::after {
   content: '✓';
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 0.2rem;
+  left: calc(var(--mlt-left-menu-width, calc(0.2rem + 1.5rem)) + var(--mlt-tags-gap, 0.25rem));
   background: #0066cc;
   color: white;
-  width: 24px;
-  height: 24px;
+  width: var(--mlt-selection-tag-size, 24px);
+  height: var(--mlt-selection-tag-size, 24px);
   border-radius: 50%;
   display: flex;
   align-items: center;

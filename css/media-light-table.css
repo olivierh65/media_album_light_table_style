@@ -637,10 +637,18 @@
 }
 
 .draggable-flexgrid__item {
+  /* Top-left tags row: selection check (media-light-table-selection.css)
+     then similarity badge (media-light-table-phash.css) sit right of the
+     left menu column, side by side, overlapping neither the buttons nor
+     each other. --mlt-left-menu-width mirrors the left column footprint
+     (margin 0.2rem + 1.5rem button); keep both files in sync. */
+  --mlt-left-menu-width: calc(0.2rem + 1.5rem);
+  --mlt-selection-tag-size: 24px;
+  --mlt-tags-gap: 0.25rem;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   grid-template-rows: auto 1fr auto;
-  grid-template-areas: "content menu" "content menu" "content menu";
+  grid-template-areas: "menuleft content menu" "menuleft content menu" "menuleft content menu";
   position: relative;
   cursor: default;
   touch-action: auto;
@@ -657,19 +665,42 @@
   overflow: visible;
 }
 
+.draggable-flexgrid__menu-handle-left {
+  grid-area: menuleft;
+  align-self: start;
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin: 0.2rem 0 0 0.2rem;
+  position: relative;
+  z-index: 5;
+  pointer-events: auto;
+}
+
 .draggable-flexgrid__menu-handle {
   grid-area: menu;
   align-self: start;
   justify-self: end;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
   margin: 0.2rem 0.2rem 0 0;
+  /* The column can be taller than the item: keep it (and its buttons)
+     clickable above the following items. */
+  position: relative;
+  z-index: 5;
+  pointer-events: auto;
 }
 
 .draggable-flexgrid__menu-button {
-  width: 1.8rem;
-  height: 1.8rem;
+  /* Uniform size for every side-menu button (drag, remove, gallery,
+     roles, similar, zoom): the whole column then fits the card. */
+  width: 1.5rem;
+  height: 1.5rem;
+  box-sizing: border-box;
+  padding: 0;
+  flex-shrink: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -681,8 +712,18 @@
   transition: all 0.2s ease;
 }
 
-.draggable-flexgrid__menu-button .zoom-icon {
-  transform: scale(1.05);
+/* Icons: same size everywhere (all menu SVGs carry a 0 0 32 32 viewBox,
+   so CSS sizing scales them instead of clipping). pointer-events: none
+   makes the whole button square the click target — with the default
+   visiblePainted hit-testing, only the SVG strokes (e.g. the upper
+   circle of the zoom icon) received clicks and the interior/upper part
+   of the icon fell through to the item selection handler. */
+.draggable-flexgrid__menu-button svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 .media-light-table-remove-trigger {
@@ -947,18 +988,9 @@
   }
 }
 
-/* Gallery visibility toggle (eye icon in the right-side menu). */
-.draggable-flexgrid__menu-button.media-light-table-gallery-toggle {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-.draggable-flexgrid__menu-button.media-light-table-gallery-toggle .gallery-eye-icon {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-/* Hidden state: dimmed button, visible slash across the eye. */
+/* Gallery visibility toggle (eye icon in the right-side menu, same
+   uniform size as the other menu buttons above).
+   Hidden state: dimmed button, visible slash across the eye. */
 .draggable-flexgrid__menu-button.media-light-table-gallery-toggle .gallery-eye-off-slash {
   display: none;
 }

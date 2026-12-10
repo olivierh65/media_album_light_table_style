@@ -26,7 +26,50 @@
 	{% set is_hidden = media_item.is_hidden_in_gallery|default(false) %}
 
 	<div
-		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}"  style="flex: 0 0 calc(100% / {{ columns }} - {{ gap }})">
+		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" style="flex: 0 0 calc(100% / {{ columns }} - {{ gap }})">
+
+		{# Left side menu: gallery visibility (eye), album access rights (lock),
+		   similar images (phash). Clicks here never select the media. #}
+		{% if n_id or options.phash_similarity_enabled %}
+		<div class="draggable-flexgrid__menu-handle-left" title="{{ 'Action menu'|t }}">
+			{% if n_id %}
+			<div class="media-light-table-gallery-toggle draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Show in this album gallery'|t }}" aria-label="{{ 'Show in this album gallery'|t }}" aria-pressed="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}true{% else %}false{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" data-in-gallery="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}1{% else %}0{% endif %}">
+				<svg class="gallery-eye-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M2 16s5.5-9 14-9 14 9 14 9-5.5 9-14 9S2 16 2 16z"/>
+					<circle cx="16" cy="16" r="4.5"/>
+					<line class="gallery-eye-off-slash" x1="6" y1="26" x2="26" y2="6"/>
+				</svg>
+			</div>
+			{% endif %}
+			{# Per-album access roles: button opens the roles modal. Badge when restricted. #}
+			{% set link_access = media_item.link_access|default({'roles': [], 'users_count': 0, 'in_gallery': true, 'has_restriction': false}) %}
+			{% if n_id %}
+			<div class="media-light-table-roles-trigger draggable-flexgrid__menu-button{% if link_access.has_restriction %} has-restriction{% endif %}" role="button" tabindex="0" title="{{ 'Album access rights'|t }}{% if link_access.roles|length %} : {{ link_access.roles|join(', ') }}{% endif %}" aria-label="{{ 'Album access rights'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
+				<svg class="roles-lock-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<rect x="7" y="14" width="18" height="12" rx="2"/>
+					<path d="M11 14v-3a5 5 0 0 1 10 0v3"/>
+				</svg>
+				{% if link_access.has_restriction %}
+				<span class="media-light-table-roles-badge" title="{{ 'Restricted in this album'|t }}">{% if link_access.roles|length %}{{ link_access.roles|length }}{% else %}!{% endif %}</span>
+				{% endif %}
+			</div>
+			{% endif %}
+			{# Images similaires (pHash) : recherche des images proches de celle-ci dans le même album.
+			   Toujours rendu quand la fonctionnalité est active : l'album est résolu côté JS
+			   (data-album-id ou grille) puis côté serveur si nécessaire. Comme les autres
+			   boutons du menu latéral gauche, il est à l'intérieur de
+			   .draggable-flexgrid__menu-handle-left :
+			   les clics y sont interceptés avant la sélection du média. #}
+			{% if options.phash_similarity_enabled %}
+			<div class="media-light-table-phash-trigger draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Find similar images in this album'|t }}" aria-label="{{ 'Find similar images in this album'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
+				<svg class="phash-similar-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<circle cx="10" cy="10" r="5"/>
+					<circle cx="22" cy="22" r="5"/>
+				</svg>
+			</div>
+			{% endif %}
+		</div>
+		{% endif %}
 
 		{# Main content area with groups #}
 		<div
@@ -68,7 +111,7 @@
 			{% endif %}
 		</div>
 
-		{# Right side menu: drag handle, zoom button, and edit button #}
+		{# Right side menu: drag handle, remove and zoom buttons #}
 		<div class="draggable-flexgrid__menu-handle draggable-flexgrid__handle {{ options.css_selectors.menuHandle }}" title="{{ 'Action menu'|t }}">
 			<div class="media-light-table-drag-icon draggable-flexgrid__menu-button {{ options.css_selectors.dragHandle }}" title="{{ 'Drag to reorder'|t }}">
 				<svg class="drag-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -95,28 +138,6 @@
 					<line x1="26" y1="6" x2="6" y2="26"/>
 				</svg>
 			</div>
-			{% if n_id %}
-			<div class="media-light-table-gallery-toggle draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Show in this album gallery'|t }}" aria-label="{{ 'Show in this album gallery'|t }}" aria-pressed="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}true{% else %}false{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" data-in-gallery="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}1{% else %}0{% endif %}">
-				<svg class="gallery-eye-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-					<path d="M2 16s5.5-9 14-9 14 9 14 9-5.5 9-14 9S2 16 2 16z"/>
-					<circle cx="16" cy="16" r="4.5"/>
-					<line class="gallery-eye-off-slash" x1="6" y1="26" x2="26" y2="6"/>
-				</svg>
-			</div>
-			{% endif %}
-			{# Per-album access roles: button opens the roles modal. Badge when restricted. #}
-			{% set link_access = media_item.link_access|default({'roles': [], 'users_count': 0, 'in_gallery': true, 'has_restriction': false}) %}
-			{% if n_id %}
-			<div class="media-light-table-roles-trigger draggable-flexgrid__menu-button{% if link_access.has_restriction %} has-restriction{% endif %}" role="button" tabindex="0" title="{{ 'Album access rights'|t }}{% if link_access.roles|length %} : {{ link_access.roles|join(', ') }}{% endif %}" aria-label="{{ 'Album access rights'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
-				<svg class="roles-lock-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-					<rect x="7" y="14" width="18" height="12" rx="2"/>
-					<path d="M11 14v-3a5 5 0 0 1 10 0v3"/>
-				</svg>
-				{% if link_access.has_restriction %}
-				<span class="media-light-table-roles-badge" title="{{ 'Restricted in this album'|t }}">{% if link_access.roles|length %}{{ link_access.roles|length }}{% else %}!{% endif %}</span>
-				{% endif %}
-			</div>
-			{% endif %}
 			{% set full_security_query = 's_t=' ~ s_token ~ '&s_id=' ~ s_id ~ '&n_id=' ~ n_id ~ '&m_id=' ~ infos.id %}
 		{% set full_url_sep = (infos.url|split('?')|length > 1) ? '&' : '?' %}
 			<div class="{{ options.css_selectors.zoomTrigger }} draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'View full size'|t }}" aria-label="{{ 'View full size'|t }}" data-media-id="{{ infos.id }}">
@@ -222,6 +243,8 @@
 				<span class="draggable-flexgrid__group-album-title media-light-table-group-album-title">
 					{{ group.node_title }}
 				</span>
+				{# L'action globale « images similaires » passe par le menu d'actions
+				   de la light table (plugin media_album_av_phash_highlight_similar). #}
 				<div class="draggable-flexgrid__group-commandes media-light-table-group-commandes"></div>
 				{{ _self.render_group_recursive(group, columns, gap, field_mapping_config, view, options) }}
 			</div>

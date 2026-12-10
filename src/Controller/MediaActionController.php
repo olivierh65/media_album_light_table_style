@@ -8,6 +8,7 @@ use Drupal\Core\Form\FormState;
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\media_album_light_table_style\Service\MediaActionService;
+use Drupal\media_album_light_table_style\Service\SimilarityHighlightService;
 use Drupal\media_album_light_table_style\Form\MediaLightTableActionsForm;
 use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\Core\Render\RendererInterface;
@@ -49,6 +50,13 @@ class MediaActionController extends ControllerBase {
   protected $renderer;
 
   /**
+   * The optional similarity-highlighting service (pHash based).
+   *
+   * @var \Drupal\media_album_light_table_style\Service\SimilarityHighlightService|null
+   */
+  protected $similarityHighlightService;
+
+  /**
    * Constructs a MediaActionController object.
    */
   public function __construct(
@@ -56,11 +64,13 @@ class MediaActionController extends ControllerBase {
     $action_plugin_manager,
     FormBuilderInterface $form_builder,
     RendererInterface $renderer,
+    ?SimilarityHighlightService $similarity_highlight_service = NULL,
   ) {
     $this->mediaActionService = $media_action_service;
     $this->actionPluginManager = $action_plugin_manager;
     $this->formBuilder = $form_builder;
     $this->renderer = $renderer;
+    $this->similarityHighlightService = $similarity_highlight_service;
   }
 
   /**
@@ -71,7 +81,10 @@ class MediaActionController extends ControllerBase {
       $container->get('media_album_light_table_style.media_action'),
       $container->get('plugin.manager.action'),
       $container->get('form_builder'),
-      $container->get('renderer')
+      $container->get('renderer'),
+      $container->has('media_album_light_table_style.similarity_highlight')
+        ? $container->get('media_album_light_table_style.similarity_highlight')
+        : NULL
     );
   }
 
@@ -673,6 +686,103 @@ class MediaActionController extends ControllerBase {
       'allowed_users' => $allowed_users,
       'in_album_gallery' => $in_gallery,
     ]);
+  }
+
+  /**
+   * Highlight similar images in an album (global light table action).
+   *
+   * Computes (when asked) the perceptual fingerprints missing on the
+   * album medias and returns similarity clusters: medias sharing a
+   * cluster number must be shown with the same frame colour / badge.
+   * The album order itself is never modified.
+   */
+  public function highlightPhashAlbum(int $album_id, Request $request) {
+    $service = $this->similarityHighlightService();
+    if ($service === NULL || !$service->isAvailable()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'The media_album_av_phash module is not enabled.', 'clusters' => []], 503);
+    }
+
+    /** @var \Drupal\node\NodeInterface|null $album */
+    $album = $this->entityTypeManager()->getStorage('node')->load($album_id);
+    if (!$album || $album->bundle() !== 'media_album_av' || !$album->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.', 'clusters' => []], 404);
+    }
+
+    $payload = $service->highlightAlbum(
+      $album_id,
+      $this->phashThreshold($request, $service),
+      $this->phashComputeMissing($request),
+    );
+    return new JsonResponse($payload, $payload['success'] ? 200 : 400);
+  }
+
+  /**
+   * Highlight the images similar to one media, within its album.
+   *
+   * Same visual representation as the global action: the returned
+   * cluster keeps the numbering a whole-album highlighting would give
+   * it.
+   */
+  public function highlightPhashSimilar(int $media_id, Request $request) {
+    $service = $this->similarityHighlightService();
+    if ($service === NULL || !$service->isAvailable()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'The media_album_av_phash module is not enabled.', 'clusters' => []], 503);
+    }
+
+    $album_id = (int) ($request->request->get('album_id') ?? $request->query->get('album_id', 0));
+    if ($album_id <= 0) {
+      // No album context in the page (e.g. directory-grouped medias):
+      // fall back to the media's own album when it is unambiguous.
+      $album_id = $service->resolveSingleAlbumForMedia($media_id) ?? 0;
+    }
+    if ($album_id <= 0) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'No album context for this media (media belongs to no album or to several albums).', 'clusters' => []], 400);
+    }
+
+    /** @var \Drupal\node\NodeInterface|null $album */
+    $album = $this->entityTypeManager()->getStorage('node')->load($album_id);
+    if (!$album || $album->bundle() !== 'media_album_av' || !$album->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.', 'clusters' => []], 404);
+    }
+
+    $payload = $service->highlightSimilarTo(
+      $album_id,
+      $media_id,
+      $this->phashThreshold($request, $service),
+      $this->phashComputeMissing($request),
+    );
+    return new JsonResponse($payload, $payload['success'] ? 200 : 400);
+  }
+
+  /**
+   * Returns the similarity service, resolving it lazily when needed.
+   */
+  protected function similarityHighlightService(): ?SimilarityHighlightService {
+    if ($this->similarityHighlightService === NULL) {
+      $this->similarityHighlightService = \Drupal::service('media_album_light_table_style.similarity_highlight');
+    }
+    return $this->similarityHighlightService;
+  }
+
+  /**
+   * Reads and clamps the similarity threshold from the request.
+   */
+  protected function phashThreshold(Request $request, SimilarityHighlightService $service): int {
+    $raw = $request->request->get('threshold', $request->query->get('threshold'));
+    $threshold = is_numeric($raw) ? (int) $raw : $service->defaultThreshold();
+    return SimilarityHighlightService::clampThreshold($threshold);
+  }
+
+  /**
+   * Reads the compute_missing flag from the request (defaults to TRUE:
+   * clicking the action is an explicit request for a complete result).
+   */
+  protected function phashComputeMissing(Request $request): bool {
+    $raw = $request->request->get('compute_missing', $request->query->get('compute_missing'));
+    if ($raw === NULL) {
+      return TRUE;
+    }
+    return filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? TRUE;
   }
 
   /**

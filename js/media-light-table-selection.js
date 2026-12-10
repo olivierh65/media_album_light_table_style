@@ -747,7 +747,7 @@
               var actionButton = null;
               if (e.target && e.target.closest) {
                 actionButton = e.target.closest(
-                  ".draggable-flexgrid__menu-button, .draggable-flexgrid__menu-handle, button, a",
+                  ".draggable-flexgrid__menu-button, .draggable-flexgrid__menu-handle, .draggable-flexgrid__menu-handle-left, button, a",
                 );
               }
               if (

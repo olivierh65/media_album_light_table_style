@@ -5,3 +5,11 @@ services:
       - '@plugin.manager.action'
       - '@entity_type.manager'
       - '@current_user'
+
+  # Pont optionnel vers media_album_av_phash (résolu paresseusement :
+  # le service reste instanciable quand le sous-module est désactivé).
+  media_album_light_table_style.similarity_highlight:
+    class: Drupal\media_album_light_table_style\Service\SimilarityHighlightService
+    arguments:
+      - '@entity_type.manager'
+      - '@module_handler'
