@@ -731,12 +731,22 @@ class MediaActionController extends ControllerBase {
 
     $album_id = (int) ($request->request->get('album_id') ?? $request->query->get('album_id', 0));
     if ($album_id <= 0) {
-      // No album context in the page (e.g. directory-grouped medias):
-      // fall back to the media's own album when it is unambiguous.
+      // No album context in the page (e.g. media_drop deposits grouped
+      // by directory): fall back to the media's own album when it is
+      // unambiguous, otherwise search the whole library (below).
       $album_id = $service->resolveSingleAlbumForMedia($media_id) ?? 0;
     }
     if ($album_id <= 0) {
-      return new JsonResponse(['success' => FALSE, 'message' => 'No album context for this media (media belongs to no album or to several albums).', 'clusters' => []], 400);
+      // Not in any (single) album — e.g. a fresh deposit not yet sent
+      // to an album: library-wide search over stored fingerprints.
+      $scope_term_id = (int) ($request->request->get('scope_term_id') ?? $request->query->get('scope_term_id', 0));
+      $payload = $service->highlightSimilarInLibrary(
+        $media_id,
+        $this->phashThreshold($request, $service),
+        $this->phashComputeMissing($request),
+        $scope_term_id > 0 ? $scope_term_id : NULL,
+      );
+      return new JsonResponse($payload, $payload['success'] ? 200 : 400);
     }
 
     /** @var \Drupal\node\NodeInterface|null $album */

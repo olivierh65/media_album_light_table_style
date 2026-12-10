@@ -36,6 +36,14 @@
       (drupalSettings && drupalSettings.mediaLightTablePhash) || {};
   }
 
+  // Trace of every phash action execution (parameters + summarized
+  // response), prefixed for easy filtering in the console.
+  function debugLog() {
+    if (window.console && window.console.log) {
+      window.console.log.apply(window.console, ['[phash]'].concat(Array.prototype.slice.call(arguments)));
+    }
+  }
+
   function showMessage(message, type) {
     if (!message) {
       return;
@@ -128,17 +136,27 @@
     });
   }
 
-  function postHighlight(url, albumId) {
+  function postHighlight(url, albumId, scopeTermId) {
     var cfg = settings();
     var body = new URLSearchParams();
     if (albumId) {
       body.append('album_id', albumId);
     }
+    if (scopeTermId) {
+      body.append('scope_term_id', scopeTermId);
+    }
     // Default threshold is 10 whenever the configured value is missing
     // or not numeric (a stored empty value would otherwise mean 0).
     var threshold = cfg.threshold;
-    body.append('threshold', (threshold !== undefined && threshold !== null && threshold !== '' && !isNaN(Number(threshold))) ? threshold : 10);
+    var resolvedThreshold = (threshold !== undefined && threshold !== null && threshold !== '' && !isNaN(Number(threshold))) ? threshold : 10;
+    body.append('threshold', resolvedThreshold);
     body.append('compute_missing', '1');
+    debugLog('POST', url, {
+      album_id: albumId || null,
+      scope_term_id: scopeTermId || null,
+      threshold: resolvedThreshold,
+      compute_missing: true,
+    });
     return fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
@@ -149,6 +167,15 @@
       body: body,
     }).then(function (response) {
       return response.json().then(function (data) {
+        debugLog('response', response.status, {
+          success: data && data.success,
+          scope: (data && data.scope) || 'album',
+          album_id: data && data.album_id,
+          target_id: data && data.target_id,
+          clusters: data && data.clusters ? data.clusters.length : 0,
+          similar: data && data.similar ? Object.keys(data.similar).length : 0,
+          message: data && data.message,
+        });
         return { ok: response.ok, data: data || {} };
       });
     });
@@ -165,6 +192,88 @@
     return albumId && albumId !== '-1' ? albumId : '';
   }
 
+  // Directory term scoping a no-album context (media_drop grouping):
+  // the grid carries data-termid, thumbnails carry data-termid too.
+  function termIdOf(button) {
+    var scope = button.closest('[data-termid]');
+    var termId = scope ? scope.getAttribute('data-termid') || '' : '';
+    if (!termId) {
+      var thumb = button.closest('.media-light-table-media-item') &&
+        button.closest('.media-light-table-media-item').querySelector('[data-termid]');
+      termId = thumb ? thumb.getAttribute('data-termid') || '' : '';
+    }
+    return termId && termId !== '0' ? termId : '';
+  }
+
+  // Small result popup anchored on the clicked media's card: tells the
+  // user the search completed and how many similar images were found.
+  // Auto-dismisses after a few seconds; close button or a new search
+  // dismisses it sooner. Only one popup at a time on the page.
+  function showResultPopup(item, data) {
+    if (!item || !data) {
+      return;
+    }
+    document.querySelectorAll('.media-light-table-phash-popup').forEach(function (popup) {
+      popup.remove();
+    });
+    var similarCount = 0;
+    if (data.similar) {
+      similarCount = Object.keys(data.similar).length;
+    }
+    else if (data.clusters) {
+      similarCount = data.clusters.reduce(function (total, cluster) {
+        // Per-media clusters include the target itself.
+        return total + Math.max(0, (cluster.media_ids || []).length - 1);
+      }, 0);
+    }
+    var scopeLabel = data.scope === 'directory'
+      ? Drupal.t('in this directory')
+      : (data.scope === 'library' ? Drupal.t('in the library') : Drupal.t('in this album'));
+
+    var popup = document.createElement('div');
+    popup.className = 'media-light-table-phash-popup';
+    popup.setAttribute('role', 'status');
+    popup.setAttribute('aria-live', 'polite');
+
+    var closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'media-light-table-phash-popup-close';
+    closeButton.setAttribute('aria-label', Drupal.t('Close'));
+    closeButton.textContent = '×';
+
+    var countLine = document.createElement('div');
+    countLine.className = 'media-light-table-phash-popup-count';
+    countLine.textContent = similarCount > 0
+      ? Drupal.t('@count similar image(s) found', { '@count': similarCount }) + ' ' + scopeLabel
+      : (data.message || Drupal.t('No similar image found.'));
+
+    var messageLine = document.createElement('div');
+    messageLine.className = 'media-light-table-phash-popup-message';
+    messageLine.textContent = similarCount > 0 ? (data.message || '') : '';
+
+    popup.appendChild(closeButton);
+    popup.appendChild(countLine);
+    if (messageLine.textContent) {
+      popup.appendChild(messageLine);
+    }
+    item.appendChild(popup);
+    // Reading the popup must not toggle the media selection underneath.
+    popup.addEventListener('click', function (e) {
+      e.stopPropagation();
+    });
+
+    var timer = window.setTimeout(function () {
+      popup.remove();
+    }, 5000);
+    closeButton.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.clearTimeout(timer);
+      popup.remove();
+    });
+    debugLog('result popup shown', { count: similarCount, scope: data.scope || 'album' });
+  }
+
   function runSimilar(button) {
     var mediaId = button.getAttribute('data-media-id');
     if (!mediaId) {
@@ -173,12 +282,15 @@
       mediaId = thumb ? thumb.getAttribute('data-media-id') : '';
     }
     var albumId = albumIdOf(button);
+    var scopeTermId = albumId ? '' : termIdOf(button);
+    debugLog('runSimilar click', { media_id: mediaId || null, album_id: albumId || null, scope_term_id: scopeTermId || null });
     if (!mediaId || button.getAttribute('data-busy') === '1') {
       return;
     }
     var item = button.closest('.media-light-table-media-item');
     // Toggle: re-clicking a highlighted media clears the marks.
     if (item && item.classList.contains('phash-similar')) {
+      debugLog('toggle off (already highlighted)', { media_id: mediaId, album_id: albumId || null });
       clearAlbum(albumId);
       showMessage(Drupal.t('Highlighting cleared.'));
       return;
@@ -190,13 +302,13 @@
     }
     button.setAttribute('data-busy', '1');
     showMessage(Drupal.t('Searching similar images…'));
-    postHighlight(cfg.similarEndpoint + mediaId, albumId)
+    postHighlight(cfg.similarEndpoint + mediaId, albumId, scopeTermId)
       .then(function (result) {
         if (result.data && result.data.success) {
           applyClusters(result.data.album_id || albumId, result.data.clusters, result.data.similar);
-          if (!result.data.clusters || !result.data.clusters.length) {
-            showMessage(result.data.message || Drupal.t('No similar image found.'));
-          }
+          // Popup on the card: confirms completion and how many similar
+          // images were found (including zero).
+          showResultPopup(item, result.data);
         }
         else {
           showMessage((result.data && result.data.message) || Drupal.t('Search failed.'), 'error');
@@ -222,9 +334,17 @@
     window.jQuery(document).on('phashHighlightResponse', function () {
       var data = drupalSettings && drupalSettings.mediaPhashHighlight;
       var result = data && data.result;
-      if (!result || !result.album_id) {
+      // album_id may be 0 for a library-wide (no-album) highlighting.
+      if (!result || result.album_id === undefined || result.album_id === null) {
         return;
       }
+      debugLog('phashHighlightResponse (toolbar action)', {
+        success: result.success,
+        album_id: result.album_id,
+        clusters: result.clusters ? result.clusters.length : 0,
+        media_ids: result.clusters ? result.clusters.map(function (c) { return c.media_ids; }) : [],
+        message: result.message,
+      });
       if (result.success) {
         applyClusters(String(result.album_id), result.clusters || [], null);
       }

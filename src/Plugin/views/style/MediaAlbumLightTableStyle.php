@@ -1157,6 +1157,13 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   /**
    * Available toolbar actions, honouring this style's options.
    *
+   * Only the curated light-table actions are proposed (in this order):
+   * Move to Album, Add to Album, Sort media, Highlight similar images,
+   * Extract EXIF data. Other configurable media actions (bulk edit,
+   * set-access, move-to-directory, add-to-node…) stay available to
+   * their own contexts but are not offered here — per-media access
+   * rights remain the lock button's job, not the toolbar's.
+   *
    * The "Highlight similar images" action (media_album_av_phash plugin)
    * is only listed when the style option is enabled; the plugin itself
    * also only exists when the optional submodule is enabled.
@@ -1166,6 +1173,20 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    */
   private function getAvailableActions(): array {
     $actions = $this->mediaActionService->getAvailableActions();
+    $whitelist = [
+      'media_drop_move_to_album',
+      'media_drop_add_to_album',
+      'media_drop_sort_media',
+      'media_album_av_phash_highlight_similar',
+      'media_drop_extract_exif',
+    ];
+    $filtered = [];
+    foreach ($whitelist as $action_id) {
+      if (isset($actions[$action_id])) {
+        $filtered[$action_id] = $actions[$action_id];
+      }
+    }
+    $actions = $filtered;
     if (empty($this->options['use_phash_similarity'])) {
       unset($actions['media_album_av_phash_highlight_similar']);
     }

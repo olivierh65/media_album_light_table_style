@@ -48,3 +48,47 @@
 .media-light-table-phash-trigger.phash-similar-source {
   color: var(--phash-cluster-color, inherit);
 }
+
+/* Small result popup anchored on the clicked card: confirms the
+   similar-images search completed and shows how many were found. */
+.media-light-table-phash-popup {
+  position: absolute;
+  top: 0.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  min-width: 9rem;
+  max-width: 92%;
+  padding: 0.6rem 1.4rem 0.6rem 0.8rem;
+  background: #fff;
+  border: 1px solid #999;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.35);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.media-light-table-phash-popup-count {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.media-light-table-phash-popup-message {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.media-light-table-phash-popup-close {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.35rem;
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+  color: #555;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
