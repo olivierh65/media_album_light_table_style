@@ -115,7 +115,9 @@ class SimilarityHighlightService {
         'clusters' => [],
       ];
     }
-    $summary = $service->highlightNodeSimilarities($album, self::clampThreshold($threshold), $compute_missing);
+    $threshold_clamped = self::clampThreshold($threshold);
+    \Drupal::logger('media_album_light_table_style')->debug('phash highlightAlbum album=@album threshold=@threshold compute_missing=@compute', ['@album' => $album_id, '@threshold' => $threshold_clamped, '@compute' => $compute_missing ? '1' : '0']);
+    $summary = $service->highlightNodeSimilarities($album, $threshold_clamped, $compute_missing);
     return [
       'success' => (bool) $summary['success'],
       'message' => (string) $summary['message'],
@@ -175,7 +177,9 @@ class SimilarityHighlightService {
         'similar' => [],
       ];
     }
-    $summary = $service->findSimilarInNode($album, $media_id, self::clampThreshold($threshold), $compute_missing);
+    $threshold_clamped = self::clampThreshold($threshold);
+    \Drupal::logger('media_album_light_table_style')->debug('phash highlightSimilarTo album=@album media=@mid threshold=@threshold compute_missing=@compute', ['@album' => $album_id, '@mid' => $media_id, '@threshold' => $threshold_clamped, '@compute' => $compute_missing ? '1' : '0']);
+    $summary = $service->findSimilarInNode($album, $media_id, $threshold_clamped, $compute_missing);
     $similar = [];
     foreach ($summary['similar'] as $mid => $distance) {
       $similar[(int) $mid] = (int) $distance;
@@ -185,6 +189,67 @@ class SimilarityHighlightService {
       'found' => (bool) $summary['found'],
       'message' => (string) $summary['message'],
       'album_id' => $album_id,
+      'target_id' => $media_id,
+      'threshold' => $summary['threshold'],
+      'total' => $summary['total'],
+      'computed' => $summary['computed'],
+      'missing' => $summary['missing'],
+      'clusters' => array_map(static fn(array $cluster): array => [
+        'number' => (int) $cluster['number'],
+        'media_ids' => array_map('intval', $cluster['ids']),
+      ], $summary['clusters']),
+      'similar' => $similar,
+    ];
+  }
+
+  /**
+   * Finds medias similar to a target across the whole library.
+   *
+   * Fallback for contexts without an album (media_drop deposits not yet
+   * sent to an album, or medias belonging to several albums): compare
+   * against stored fingerprints library-wide, computing the target's
+   * own fingerprint on demand when missing.
+   *
+   * @param int $media_id
+   *   Media to search similar images for.
+   * @param int $threshold
+   *   Maximum Hamming distance for a similarity link.
+   * @param bool $compute_missing_target
+   *   Compute the target fingerprint if it has none yet.
+   *
+   * @return array
+   *   Normalized payload like highlightSimilarTo(), with
+   *   scope = 'library' and album_id = 0.
+   */
+  public function highlightSimilarInLibrary(int $media_id, int $threshold, bool $compute_missing_target = TRUE, ?int $directory_term_id = NULL): array {
+    $service = $this->hashService();
+    if ($service === NULL) {
+      return [
+        'success' => FALSE,
+        'found' => FALSE,
+        'message' => 'The media_album_av_phash module is not enabled.',
+        'album_id' => 0,
+        'scope' => $directory_term_id ? 'directory' : 'library',
+      'scope_term_id' => $directory_term_id,
+        'target_id' => $media_id,
+        'clusters' => [],
+        'similar' => [],
+      ];
+    }
+    $threshold_clamped = self::clampThreshold($threshold);
+    \Drupal::logger('media_album_light_table_style')->debug('phash highlightSimilarInLibrary media=@mid threshold=@threshold compute_target=@compute', ['@mid' => $media_id, '@threshold' => $threshold_clamped, '@compute' => $compute_missing_target ? '1' : '0']);
+    $summary = $service->findSimilarInLibrary($media_id, $threshold_clamped, $compute_missing_target, $directory_term_id);
+    $similar = [];
+    foreach ($summary['similar'] as $mid => $distance) {
+      $similar[(int) $mid] = (int) $distance;
+    }
+    return [
+      'success' => (bool) $summary['success'],
+      'found' => (bool) $summary['found'],
+      'message' => (string) $summary['message'],
+      'album_id' => 0,
+      'scope' => $directory_term_id ? 'directory' : 'library',
+      'scope_term_id' => $directory_term_id,
       'target_id' => $media_id,
       'threshold' => $summary['threshold'],
       'total' => $summary['total'],
