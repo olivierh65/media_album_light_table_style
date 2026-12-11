@@ -26,7 +26,7 @@
 	{% set is_hidden = media_item.is_hidden_in_gallery|default(false) %}
 
 	<div
-		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" style="flex: 0 0 calc(100% / {{ columns }} - {{ gap }})">
+		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
 
 		{# Left side menu: gallery visibility (eye), album access rights (lock),
 		   similar images (phash). Clicks here never select the media. #}
@@ -166,11 +166,11 @@
 		{% if albums|length == 0 %}
 			{# only taxonmy are elligible to be draggable #}
 			{% if group.field_target_type == "taxonomy_term" %}
-				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %} empty-state" data-album-id="empty-album" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-columns="{{ columns }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="display: flex; flex-wrap: wrap; gap: {{ gap }};" data-level="{{ group.level }}"></div>
+				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %} empty-state" data-album-id="empty-album" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-columns="{{ columns }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}"></div>
 			{% endif %}
 		{% else %}
 			{% for album in albums %}
-				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %}{% if not album.medias %} empty-state{% endif %}" data-album-id="{{ album.id }}" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="display: flex; flex-wrap: wrap; gap: {{ gap }};" data-level="{{ group.level }}">
+				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %}{% if not album.medias %} empty-state{% endif %}" data-album-id="{{ album.id }}" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}">
 					{% if album.medias %}
 						{% for media_item in album.medias %}
 							{# Passer view et row_index à la macro, ainsi que les tokens de sécurité #}

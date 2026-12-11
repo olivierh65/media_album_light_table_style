@@ -170,3 +170,43 @@
   position: relative;
   padding-left: 1.5rem; /* Padding fixe pour tous les niveaux (place pour le texte) */
 }
+
+
+/* <=820px: tighter level indentation (must live here, after the base
+   [data-level] rule above, to win the cascade in this file). */
+@media (max-width: 820px) {
+  .media-light-table-group-wrapper[data-level] {
+    padding-left: 0.75rem;
+  }
+}
+
+/* Small screens (phones, e.g. 360px): shrink the cumulative per-level
+   left indentation and the vertical grouping labels so nested grids
+   keep enough width for (narrower) thumbnails. */
+@media (max-width: 480px) {
+  .media-light-table-group-wrapper[data-level] {
+    padding-left: 0.4rem;
+  }
+  .media-light-table-group-content {
+    padding: 0.35rem;
+  }
+  .media-light-table-grouping-name {
+    font-size: 0.62rem;
+    left: 0.05rem;
+    top: 0.8rem;
+  }
+  .media-light-table-group-title[data-level="0"] {
+    font-size: 0.95rem;
+  }
+  .media-light-table-group-title[data-level="1"] {
+    font-size: 0.85rem;
+    margin-left: 4px;
+  }
+  .media-light-table-group-title[data-level="2"],
+  .media-light-table-group-title[data-level="3"],
+  .media-light-table-group-title[data-level="4"],
+  .media-light-table-group-title[data-level="5"] {
+    font-size: 0.75rem;
+    margin-left: 8px;
+  }
+}
