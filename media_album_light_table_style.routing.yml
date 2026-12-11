@@ -87,3 +87,50 @@ media_light_table_phash_similar:
   requirements:
     _permission: 'administer media'
     media_id: \d+
+
+# Ajout direct de médias dans un album depuis la light table (gestion).
+# La permission est celle de la vue éditeur ; l'accès update sur le nœud
+# album est revérifié dans le contrôleur.
+media_light_table_album_upload:
+  path: '/media-light-table/album-upload/{album_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\AlbumUploadController::upload'
+  requirements:
+    _permission: 'manage media albums'
+    album_id: \d+
+  options:
+    no_cache: TRUE
+
+media_light_table_album_check_duplicate:
+  path: '/media-light-table/album-upload/{album_id}/check-duplicate'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\AlbumUploadController::checkDuplicate'
+  requirements:
+    _permission: 'manage media albums'
+    album_id: \d+
+  options:
+    no_cache: TRUE
+
+media_light_table_album_set_published:
+  path: '/media-light-table/album-publish/{album_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\AlbumUploadController::setPublished'
+  requirements:
+    _permission: 'manage media albums'
+    album_id: \d+
+  options:
+    no_cache: TRUE
+
+media_light_table_album_progress:
+  path: '/media-light-table/album-upload-progress/{token}'
+  methods: ['GET']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\AlbumUploadController::progress'
+  requirements:
+    _permission: 'manage media albums'
+    token: '[A-Za-z0-9_-]+'
+  options:
+    no_cache: TRUE

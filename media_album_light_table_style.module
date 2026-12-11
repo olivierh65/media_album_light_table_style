@@ -18,6 +18,7 @@ function media_album_light_table_style_theme($existing, $type, $theme, $path) {
         'options' => [],
         'global_action' => [],
         'phash_similarity_enabled' => [],
+        'upload_enabled' => [],
         'attributes' => [],
       ],
       'path' => $path . '/templates',
