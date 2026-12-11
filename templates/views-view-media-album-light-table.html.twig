@@ -242,7 +242,58 @@
 
 				<span class="draggable-flexgrid__group-album-title media-light-table-group-album-title">
 					{{ group.node_title }}
+					{% if group.upload|default(null) and not group.upload.published %}
+						<span class="media-light-table-upload-unpublished-badge" title="{{ 'This album is not published yet. Organise it here, then publish it from the dashboard or the album form.'|t }}">{{ 'Unpublished'|t }}</span>
+					{% endif %}
 				</span>
+
+				{# Ajout direct de médias dans l'album : attributs communs +
+				   zone de dépôt (fichiers/dossiers). Rendu seulement en
+				   contexte album (groupe avec nid), voir le style plugin. #}
+				{% if upload_enabled|default(false) and group.upload|default(null) %}
+					<div class="media-light-table-upload" data-album-id="{{ group.upload.nid }}" data-upload-url="{{ group.upload.upload_url }}" data-check-url="{{ group.upload.check_url }}" data-progress-url="{{ group.upload.progress_url }}">
+						<details class="media-light-table-upload-attributes">
+							<summary>{{ 'Add media to this album'|t }}</summary>
+							<div class="media-light-table-upload-subtitle">{{ 'Common attributes for added files'|t }}</div>
+							<div class="media-light-table-upload-fields">
+								{# Shared step-2 grouped widgets (media-drop/manage): taxonomy
+								   autocomplete+autocreate, title, description… rendered by
+								   AlbumUploadAttributesForm with the same widget builder. #}
+								{{ group.upload.attributes_form }}
+								{% if group.upload.phash_enabled %}
+									<label>
+										<input type="checkbox" name="compute_phash" class="media-light-table-upload-attr">
+										{{ 'Compute perceptual hash (pHash) on upload'|t }}
+									</label>
+								{% endif %}
+								<label>
+									<input type="checkbox" name="preserve_hierarchy" class="media-light-table-upload-attr">
+									{{ 'Preserve folder hierarchy'|t }}
+								</label>
+								<label>
+									<input type="checkbox" name="unpublish_album" class="media-light-table-upload-attr"{% if not group.upload.published %} checked disabled{% endif %}>
+									{{ 'Unpublish album after upload (organise before public release)'|t }}
+								</label>
+							</div>
+						
+						<div class="media-light-table-dropzone" id="media-light-table-dropzone-{{ group.upload.nid }}">
+							<div class="dz-message">{{ 'Drag and drop files or folders here, or click to select'|t }}</div>
+						</div>
+						<div class="media-light-table-upload-buttons">
+							<button type="button" class="button media-light-table-upload-files">{{ 'Choose files'|t }}</button>
+							<button type="button" class="button media-light-table-upload-folder">{{ 'Choose folder'|t }}</button>
+							<input type="file" class="media-light-table-upload-folder-input" multiple webkitdirectory directory hidden accept="image/*,video/*">
+						</div>
+						<div class="media-light-table-upload-status" aria-live="polite"></div>
+						{% if not group.upload.published %}
+							<div class="media-light-table-upload-publish">
+								<button type="button" class="button button--primary media-light-table-publish-album">{{ 'Publish album'|t }}</button>
+								<span class="media-light-table-upload-publish-help">{{ 'The album stays hidden from the public gallery until it is published.'|t }}</span>
+							</div>
+						{% endif %}
+						</details>
+					</div>
+				{% endif %}
 				{# L'action globale « images similaires » passe par le menu d'actions
 				   de la light table (plugin media_album_av_phash_highlight_similar). #}
 				<div class="draggable-flexgrid__group-commandes media-light-table-group-commandes"></div>

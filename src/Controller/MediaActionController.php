@@ -300,8 +300,10 @@ class MediaActionController extends ControllerBase {
     }
 
     $action_id = $request->request->get('action_id');
-    $media_ids = $request->request->get('media_ids', []);
-    $configuration = $request->request->get('configuration', []);
+    // InputBag::get() rejects an array default in Symfony 6+: read via all().
+    $posted = $request->request->all();
+    $media_ids = $posted['media_ids'] ?? [];
+    $configuration = $posted['configuration'] ?? [];
 
     if (empty($action_id) || empty($media_ids)) {
       return new JsonResponse([

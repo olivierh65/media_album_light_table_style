@@ -18,6 +18,7 @@ use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\media_album_av_common\Traits\MediaTrait;
 use Drupal\media_album_av_common\Service\AlbumGroupingConfigService;
 use Drupal\node\Entity\Node;
+use Drupal\media_album_light_table_style\Form\AlbumUploadAttributesForm;
 use Drupal\media_album_light_table_style\Form\MediaLightTableActionsForm;
 use Drupal\Component\Utility\Crypt;
 
@@ -159,6 +160,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['field_groups'] = ['default' => []];
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
+    $options['use_upload'] = ['default' => TRUE];
     $options['use_save_reorg'] = ['default' => TRUE];
     $options['use_global_actions'] = ['default' => FALSE];
     // Highlighting of visually similar images (optional pHash submodule).
@@ -325,6 +327,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['use_save_reorg'] ?? TRUE,
       '#description' => $this->t('Display a save button to confirm media reorganization after drag-and-drop.'),
       '#parents' => ['style_options', 'use_save_reorg'],
+    ];
+
+    $form['options']['use_upload'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Enable direct upload to album'),
+      '#default_value' => $this->options['use_upload'] ?? TRUE,
+      '#description' => $this->t('Display a dropzone (files or folders, with common attributes) in each album group. Only rendered when the group has an album context (editor view).'),
+      '#parents' => ['style_options', 'use_upload'],
     ];
 
     $form['options']['use_global_actions'] = [
@@ -660,6 +670,21 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
 
     // Filter out empty groups recursively (groups without albums and without subgroups).
     $build['#groups'] = $this->filterEmptyGroups($build['#groups']);
+
+    // Ajout direct de médias dans l'album (zone de dépôt par groupe).
+    // Uniquement si l'option du style est active ET si le socle commun
+    // est présent (librairie Dropzone partagée) ET si le groupe a un
+    // contexte album.
+    $build['#upload_enabled'] = FALSE;
+    if (!empty($this->options['use_upload']) && \Drupal::moduleHandler()->moduleExists('media_album_av_common')) {
+      foreach ($build['#groups'] as &$group) {
+        $group['upload'] = $this->buildUploadDataForGroup($group);
+      }
+      unset($group);
+      $build['#upload_enabled'] = TRUE;
+      $build['#attached']['library'][] = 'media_album_av_common/media_upload_dropzone';
+      $build['#attached']['drupalSettings']['mediaLightTableUpload'] = $this->buildUploadSettings();
+    }
 
     // Filter out empty groups recursively (groups without albums and without subgroups).
     // $build['#groups'] = $this->filterEmptyGroups($build['#groups']);.
@@ -1155,6 +1180,125 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   }
 
   /**
+   * Taxonomy vocabularies cache for the upload attributes form.
+   *
+   * @var array|null
+   */
+  protected $uploadTaxonomyOptions = NULL;
+
+  /**
+   * Builds the upload block data for one album group.
+   *
+   * @param array $group
+   *   The processed group (with 'nid' when it is an album context).
+   *
+   * @return array|null
+   *   Upload data for the Twig template, or NULL without album context.
+   */
+  protected function buildUploadDataForGroup(array $group): ?array {
+    $nid = isset($group['nid']) && is_numeric($group['nid']) ? (int) $group['nid'] : 0;
+    if ($nid <= 0) {
+      return NULL;
+    }
+    $node = Node::load($nid);
+    if (!$node || $node->bundle() !== 'media_album_av') {
+      return NULL;
+    }
+
+    // Default event: the album event term (same rule as AlbumTrait).
+    $event_field = \Drupal::config('media_album_av.settings')->get('event_field') ?? 'field_media_album_av_event';
+    $default_event = 0;
+    if ($node->hasField($event_field) && !$node->get($event_field)->isEmpty()) {
+      $default_event = (int) $node->get($event_field)->target_id;
+    }
+
+    if ($this->uploadTaxonomyOptions === NULL) {
+      $vocabularies = [
+        'event' => $this->taxonomyVocabularyForMediaField('field_media_album_av_event'),
+        'category' => $this->taxonomyVocabularyForMediaField('field_media_album_av_category'),
+        'author' => $this->taxonomyVocabularyForMediaField('field_media_album_av_author'),
+      ];
+      $autocomplete_urls = [];
+      foreach ($vocabularies as $key => $vid) {
+        $autocomplete_urls[$key] = $vid
+          ? \Drupal\Core\Url::fromRoute('media_album_av_common.taxonomy_autocomplete', ['vocabularies' => $vid])->toString()
+          : '';
+      }
+      $this->uploadTaxonomyOptions = [
+        'vocabularies' => $vocabularies,
+        'autocomplete_urls' => $autocomplete_urls,
+      ];
+    }
+
+    // Default event label for the taxonomy input (album event term).
+    $default_event_label = '';
+    if ($default_event > 0) {
+      $term = $this->entityTypeManager->getStorage('taxonomy_term')->load($default_event);
+      $default_event_label = $term ? $term->label() : '';
+    }
+
+    return [
+      'nid' => $nid,
+      'published' => $node->isPublished(),
+      'phash_enabled' => \Drupal::moduleHandler()->moduleExists('media_album_av_phash'),
+      'attributes_form' => \Drupal::formBuilder()->getForm(AlbumUploadAttributesForm::class, $nid),
+      'vocabularies' => $this->uploadTaxonomyOptions['vocabularies'],
+      'autocomplete_urls' => $this->uploadTaxonomyOptions['autocomplete_urls'],
+      'defaults' => [
+        'event_tid' => $default_event,
+        'event_label' => $default_event_label,
+      ],
+      'upload_url' => \Drupal\Core\Url::fromRoute('media_light_table_album_upload', ['album_id' => $nid])->toString(),
+      'check_url' => \Drupal\Core\Url::fromRoute('media_light_table_album_check_duplicate', ['album_id' => $nid])->toString(),
+      'progress_url' => \Drupal\Core\Url::fromRoute('media_light_table_album_progress', ['token' => '__TOKEN__'])->toString(),
+    ];
+  }
+
+  /**
+   * First target vocabulary for a media taxonomy reference field.
+   */
+  protected function taxonomyVocabularyForMediaField(string $field_name): ?string {
+    $field_config = FieldConfig::loadByName('media', 'media_album_av_photo', $field_name);
+    if (!$field_config) {
+      $field_config = FieldConfig::loadByName('media', 'media_album_av_video', $field_name);
+    }
+    if (!$field_config) {
+      return NULL;
+    }
+    $vocabularies = $field_config->getSetting('handler_settings')['target_bundles'] ?? [];
+    if (empty($vocabularies)) {
+      return NULL;
+    }
+    $vid = reset($vocabularies);
+    return $vid !== FALSE ? (string) $vid : NULL;
+  }
+
+  /**
+   * drupalSettings for the light-table upload JS.
+   */
+  protected function buildUploadSettings(): array {
+    $max_photo = 50;
+    $max_video = 250;
+    try {
+      if (\Drupal::moduleHandler()->moduleExists('media_album_av_common') && \Drupal::hasService('media_album_av_common.directory_service')) {
+        $directory_service = \Drupal::service('media_album_av_common.directory_service');
+        $photo = $directory_service->getMediaSourceFieldSettings('media_album_av_photo');
+        $video = $directory_service->getMediaSourceFieldSettings('media_album_av_video');
+        $max_photo = (int) ($photo['max_filesize'] ?? 0) ?: $max_photo;
+        $max_video = (int) ($video['max_filesize'] ?? 0) ?: $max_video;
+      }
+    }
+    catch (\Throwable) {
+    }
+    return [
+      'max_photo_size' => $max_photo,
+      'max_video_size' => $max_video,
+      'max_file_size' => max($max_photo, $max_video),
+      'accepted_files' => 'image/*,video/*',
+    ];
+  }
+
+  /**
    * Available toolbar actions, honouring this style's options.
    *
    * Only the curated light-table actions are proposed (in this order):
@@ -1190,6 +1334,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       $whitelist[] = 'media_album_av_set_access';
     }
     $whitelist = array_merge($whitelist, [
+      // Post-upload retouche en masse des attributs (action existante).
+      'media_drop_bulk_edit',
       'media_drop_sort_media',
       'media_album_av_phash_highlight_similar',
       'media_drop_extract_exif',

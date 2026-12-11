@@ -1,0 +1,146 @@
+/**
+ * @file
+ * Direct album upload block in the light table editor.
+ */
+
+.media-light-table-upload {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  background: #fafafa;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+}
+
+.media-light-table-upload-attributes summary {
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+}
+
+.media-light-table-upload-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  margin-bottom: 0.75rem;
+}
+
+.media-light-table-upload-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.media-light-table-upload-fields label:has(> input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+}
+
+.media-light-table-dropzone {
+  border: 2px dashed #b0bec5;
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+  color: #555;
+  background: #fff;
+  cursor: pointer;
+  min-height: 5rem;
+  /* Grid of previews: wrap onto multiple lines (the Media Drop zone
+     is block-level, previews stack naturally; a nowrap flex row would
+     keep every preview on a single line). */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+/* The placeholder message spans the full width and disappears once the
+   first file is added (Dropzone adds .dz-started to the element). */
+.media-light-table-dropzone .dz-message {
+  flex: 0 0 100%;
+  text-align: center;
+}
+
+.media-light-table-dropzone.dz-started .dz-message {
+  display: none;
+}
+
+.media-light-table-dropzone .dz-preview {
+  flex: 0 1 28rem;
+  max-width: 100%;
+}
+
+.media-light-table-dropzone.dz-drag-hover {
+  border-color: #0069d9;
+  background: #f0f7ff;
+  color: #0069d9;
+}
+
+.media-light-table-dropzone .dz-preview {
+  margin: 0.5rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 0.5rem;
+  background: #fff;
+}
+
+.media-light-table-dropzone .dz-preview.dz-error {
+  border-color: #d32f2f;
+}
+
+.media-light-table-dropzone .dz-error-message {
+  color: #d32f2f;
+  font-size: 0.75rem;
+}
+
+.media-light-table-upload-buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.media-light-table-upload-status {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #333;
+}
+
+.media-light-table-upload-unpublished-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #fff;
+  background: #e67e22;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+/* Shared step-2 grouped widgets form (attributes). */
+.media-light-table-upload-attributes-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.media-light-table-upload-attributes-form .form-item {
+  margin: 0;
+  min-width: 12rem;
+}
+
+.media-light-table-upload-attributes-form .description {
+  font-size: 0.75rem;
+  color: #666;
+}
+
+.media-light-table-upload-subtitle {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #333;
+  margin: 0.75rem 0 0.5rem;
+}
