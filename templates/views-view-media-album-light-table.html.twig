@@ -92,6 +92,22 @@
 			</div>
 		{% endif %}
 
+		{# Description Field (inline editable, between thumbnail and name).
+		   media_item.description is NULL when the media bundle has no
+		   description field: nothing is rendered then. The text is
+		   truncated by CSS (line-clamp); the full text lives in the
+		   title attribute and in the hidden textarea used for editing. #}
+			{% if media_item.description is not null %}
+				<div
+					class="media-light-table-description-field" data-media-id="{{ infos.id }}">
+					<div class="media-light-table-description-text{% if not media_item.description|trim %} is-empty{% endif %}" role="button" tabindex="0"
+						title="{{ media_item.description|trim ? media_item.description : 'Add a description'|t }}" aria-label="{{ 'Edit description'|t }}">
+						{{ media_item.description|trim ? media_item.description : 'Add a description…'|t }}
+					</div>
+					<textarea class="media-light-table-description-input" rows="3" hidden aria-label="{{ 'Description'|t }}">{{ media_item.description }}</textarea>
+				</div>
+			{% endif %}
+
 		{# Name Field #}
 		{% if field_mapping_config.name.enabled %}
 			<div

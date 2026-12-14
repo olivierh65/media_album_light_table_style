@@ -1487,6 +1487,15 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
           'link_access' => $link_access,
           // Visible dans la galerie publique de cet album ?
           'is_hidden_in_gallery' => !$link_access['in_gallery'],
+          // Description du média (field_media_album_av_description),
+          // affichée/éditable sous la vignette. NULL quand le bundle du
+          // média n'a pas ce champ (le template ne rend alors rien) ;
+          // chaîne vide quand elle n'est pas encore renseignée. Ne pas
+          // confondre avec media_info['description'] (MediaTrait), qui
+          // vaut en réalité le titre de l'image source.
+          'description' => $media->hasField('field_media_album_av_description')
+            ? (string) ($media->get('field_media_album_av_description')->value ?? '')
+            : NULL,
         ];
       }
     }
