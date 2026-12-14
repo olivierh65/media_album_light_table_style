@@ -47,6 +47,17 @@ media_light_table_toggle_gallery:
     _permission: 'administer media'
     media_id: \d+
 
+# Description inline d'un média depuis la light table (champ
+# field_media_album_av_description du média lui-même).
+media_light_table_media_description:
+  path: '/media-light-table/media-description/{media_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::setMediaDescription'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+
+
 media_light_table_media_access:
   path: '/media-light-table/media-access/{media_id}'
   methods: ['GET']

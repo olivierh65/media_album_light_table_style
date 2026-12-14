@@ -527,6 +527,59 @@ class MediaActionController extends ControllerBase {
   }
 
   /**
+   * Save the inline-edited description of a media from the light table.
+   *
+   * Writes field_media_album_av_description on the media itself (the
+   * field the album galleries use as "[M] Description" caption), so a
+   * description can be added/corrected quickly while organizing an
+   * album. HTML is stripped (plain text), length capped defensively.
+   *
+   * @param int $media_id
+   *   The media entity ID.
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The current request ('description' POST parameter).
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   JSON with keys: success, description (saved value).
+   */
+  public function setMediaDescription(int $media_id, Request $request) {
+    if ($this->currentUser()->isAnonymous()) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'You must be logged in.'], 403);
+    }
+
+    /** @var \Drupal\media\MediaInterface|null $media */
+    $media = $this->entityTypeManager()->getStorage('media')->load($media_id);
+    if (!$media) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Media not found.'], 404);
+    }
+    if (!$media->access('update', $this->currentUser())) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'Access denied.'], 403);
+    }
+    if (!$media->hasField('field_media_album_av_description')) {
+      return new JsonResponse(['success' => FALSE, 'message' => 'This media type has no description field.'], 400);
+    }
+
+    $description = trim(strip_tags((string) $request->request->get('description', '')));
+    if (mb_strlen($description) > 5000) {
+      $description = mb_substr($description, 0, 5000);
+    }
+
+    try {
+      $media->set('field_media_album_av_description', $description);
+      $media->save();
+    }
+    catch (\Exception $e) {
+      \Drupal::logger('media_album_light_table_style')->error('setMediaDescription error for media @id: @msg', [
+        '@id' => $media_id,
+        '@msg' => $e->getMessage(),
+      ]);
+      return new JsonResponse(['success' => FALSE, 'message' => 'Server error.'], 500);
+    }
+
+    return new JsonResponse(['success' => TRUE, 'description' => $description]);
+  }
+
+  /**
    * Get per-album access rights for a media (roles + gallery flag).
    *
    * Used by the light table roles modal. Returns the current link item

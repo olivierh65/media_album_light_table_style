@@ -1,0 +1,52 @@
+/**
+ * @file
+ * Inline description field under each light-table thumbnail.
+ *
+ * Displayed truncated to two lines (full text in the title attribute);
+ * clicking turns it into a textarea (see media-light-table-description.js).
+ */
+
+.media-light-table-description-field {
+  padding: 0.15rem 0.3rem 0;
+}
+
+.media-light-table-description-text {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  color: #333;
+  cursor: text;
+  padding: 0.1rem 0.2rem;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+  /* Truncation: at most two lines, ellipsis beyond. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.media-light-table-description-text:hover {
+  background: #eef3f8;
+  outline: 1px dashed #b8c9da;
+}
+
+.media-light-table-description-text.is-empty {
+  color: #999;
+  font-style: italic;
+}
+
+.media-light-table-description-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  resize: vertical;
+}
+
+.media-light-table-description-field.is-saving {
+  opacity: 0.6;
+}
+
+.media-light-table-description-field.is-error .media-light-table-description-input {
+  border-color: #c00;
+}

@@ -13,6 +13,7 @@ media-light-table:
       css/media-light-table-roles.css: {}
       css/media-light-table-phash.css: {}
       css/media-light-table-upload.css: {}
+      css/media-light-table-description.css: {}
   js:
     js/media-light-table-manage-image.js: {}
     js/media-light-table-button.js: {}
@@ -26,6 +27,7 @@ media-light-table:
     js/media-light-table-phash.js: {}
     js/media-light-table-menu-debug.js: {}
     js/media-light-table-upload.js: {}
+    js/media-light-table-description.js: {}
   dependencies:
     - core/drupal
     - core/once
