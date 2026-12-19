@@ -895,8 +895,32 @@
   border-radius: 4px;
 }
 
-.media-light-table-thumbnail img {
+/* Fixed, uniform thumbnail frame: whatever the card width or image
+   proportions, the whole thumbnail is centred in the frame instead of
+   dictating the content width (portrait images used to stay narrow and
+   off-centre). The frame background shows in the letterbox margins. */
+.media-light-table-thumbnail {
   width: 100%;
+  height: 150px;
+  border-radius: 4px;
+  background-color: #f0f0f0;
+  overflow: hidden;
+}
+
+.media-light-table-thumbnail .media-light-field-content {
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+}
+
+.media-light-table-thumbnail img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
 }
 
 .media-drop-name,

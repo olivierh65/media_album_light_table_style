@@ -24,13 +24,14 @@
 
 	{% set row_index = media_item.row_index %}
 	{% set is_hidden = media_item.is_hidden_in_gallery|default(false) %}
+	{% set phash_button = options.phash_similarity_enabled and (media_item.phash_eligible|default(false)) %}
 
 	<div
-		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
+		class="draggable-flexgrid__item media-item js-draggable-item {{ options.css_selectors.mediaItem }}{% if is_hidden %} is-hidden-in-gallery{% endif %}{% if media_item.processing_status %} media-processing--{{ media_item.processing_status }}{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
 
 		{# Left side menu: gallery visibility (eye), album access rights (lock),
 		   similar images (phash). Clicks here never select the media. #}
-		{% if n_id or options.phash_similarity_enabled %}
+		{% if n_id or phash_button %}
 		<div class="draggable-flexgrid__menu-handle-left" title="{{ 'Action menu'|t }}">
 			{% if n_id %}
 			<div class="media-light-table-gallery-toggle draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Show in this album gallery'|t }}" aria-label="{{ 'Show in this album gallery'|t }}" aria-pressed="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}true{% else %}false{% endif %}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}" data-in-gallery="{% if media_item.link_access is not defined or media_item.link_access.in_gallery %}1{% else %}0{% endif %}">
@@ -60,7 +61,7 @@
 			   boutons du menu latéral gauche, il est à l'intérieur de
 			   .draggable-flexgrid__menu-handle-left :
 			   les clics y sont interceptés avant la sélection du média. #}
-			{% if options.phash_similarity_enabled %}
+			{% if phash_button %}
 			<div class="media-light-table-phash-trigger draggable-flexgrid__menu-button" role="button" tabindex="0" title="{{ 'Find similar images in this album'|t }}" aria-label="{{ 'Find similar images in this album'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
 				<svg class="phash-similar-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<circle cx="10" cy="10" r="5"/>
@@ -90,6 +91,14 @@
 					</span>
 				</div>
 			</div>
+		{% endif %}
+
+		{# Deferred processing: visible per-media (re)launch chip under the thumbnail. #}
+		{% if media_item.processing_status in ['pending', 'failed'] and media_item.relaunch_url %}
+			<a class="media-processing-relaunch" href="{{ media_item.relaunch_url }}">{{ media_item.processing_status == 'failed' ? 'Relancer le traitement'|t : 'Lancer le traitement'|t }}</a>
+		{% endif %}
+		{% if media_item.reencode_url %}
+			<a class="media-processing-relaunch media-processing-reencode" href="{{ media_item.reencode_url }}">{{ 'Ré-encoder la vidéo'|t }}</a>
 		{% endif %}
 
 		{# Description Field (inline editable, between thumbnail and name).
@@ -239,6 +248,9 @@
 <div class="draggable-flexgrid {{ options.css_selectors.container }} draggable-flexgrid draggable-flexgrid--{{ columns }}cols" data-view-id="{{ view.id }}" data-display-id="{{ view.current_display }}" data-columns="{{ columns }}" data-gap="{{ gap }}" style="display: flex; flex-wrap: wrap; gap: {{ gap }}; justify-content: {{ justify }}; align-items: {{ align }};">
 
 	<input type="hidden" name="media-light-table-vbo-order" class="media-light-table-vbo-order" value="">
+
+	{# Views header area (e.g. permanent deferred-processing status on the media_drop Manage view). #}
+	{{ header }}
 
 	{% if groups is empty %}
 		<div class="draggable-flexgrid__empty">

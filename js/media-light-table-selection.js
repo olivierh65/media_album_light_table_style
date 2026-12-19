@@ -836,6 +836,33 @@
               const grid = removeBtn.closest(gridContainerClass);
               if (!mediaItem || !grid) return;
 
+              // Media ID from the button (or from the item).
+              const mediaId =
+                removeBtn.getAttribute("data-media-id") ||
+                (mediaItem && (mediaItem.getAttribute("data-media-id") ||
+                  (mediaItem.querySelector("[data-media-id]") &&
+                    mediaItem.querySelector("[data-media-id]").getAttribute("data-media-id"))));
+
+              // Try to delete the media entity via the light table
+              // delete endpoint. Failure is non-fatal: the item is
+              // removed from the UI anyway (fallback).
+              if (mediaId) {
+                const csrfToken = (typeof drupalSettings !== "undefined" &&
+                  drupalSettings.path && drupalSettings.path.currentPath)
+                  ? (drupalSettings.mediaAlbumAvSecurity &&
+                    drupalSettings.mediaAlbumAvSecurity.csrfToken) || ""
+                  : "";
+                fetch(`/media-light-table/delete-media/${mediaId}`, {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+                  },
+                })
+                  .catch(() => {});
+              }
+
               const albumGrp = grid.dataset.albumGrp;
               const albumView =
                 removeBtn.closest(groupContainerClass) ||

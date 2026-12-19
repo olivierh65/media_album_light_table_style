@@ -1,6 +1,31 @@
+/* Light-table item: the content spans the full card width and the side
+   menus overlay the thumbnail corners. Previously grid-template-areas was
+   unset, so the content column shrank to the image width and was shifted
+   inside the card (portrait thumbnails were not centred). */
 .media-light-table-media-item {
-  grid-template-areas: unset;
-  /* Reset grid areas for light table items */
+  display: flex;
+  flex-direction: column;
+}
+
+.media-light-table-media-item > .draggable-flexgrid__content {
+  width: 100%;
+  min-width: 0;
+}
+
+.media-light-table-media-item > .draggable-flexgrid__menu-handle-left,
+.media-light-table-media-item > .draggable-flexgrid__menu-handle {
+  position: absolute;
+  top: 0.2rem;
+  margin: 0;
+  z-index: 10;
+}
+
+.media-light-table-media-item > .draggable-flexgrid__menu-handle-left {
+  left: 0.2rem;
+}
+
+.media-light-table-media-item > .draggable-flexgrid__menu-handle {
+  right: 0.2rem;
 }
 
 .media-light-table-group {

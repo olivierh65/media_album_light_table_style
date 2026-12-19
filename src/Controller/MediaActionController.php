@@ -882,4 +882,59 @@ class MediaActionController extends ControllerBase {
     return $form;
   }
 
+  /**
+   * Delete a media entity.
+   *
+   * Loads the media entity and deletes it if the user has permission.
+   * Also attempts to delete the source file if the media has one.
+   *
+   * @param int $media_id
+   *   The media entity ID.
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The current request.
+   *
+   * @return \Symfony\Component\HttpFoundation\JsonResponse
+   *   A JSON response indicating success or failure.
+   */
+  public function deleteMedia(int $media_id, Request $request): JsonResponse {
+    // Check that the user has permission to manage media.
+    if (!$this->currentUser()->hasPermission('administer media')) {
+      return new JsonResponse(['error' => $this->t('Permission denied.'), 'access' => FALSE], 403);
+    }
+
+    // Load the media entity.
+    $storage = \Drupal::entityTypeManager()->getStorage('media');
+    $media = $storage->load($media_id);
+
+    if (!$media) {
+      return new JsonResponse(['error' => $this->t('Media not found.'), 'access' => FALSE], 404);
+    }
+
+    // Attempt to delete the media entity.
+    try {
+      // Delete the source file if one exists.
+      $source_field = $media->getSource()->getConfiguration()['source_field'] ?? '';
+      if ($source_field !== '' && $media->hasField($source_field)) {
+        $source = $media->get($source_field)->entity;
+        if ($source instanceof \Drupal\file\FileInterface) {
+          // Delete the source file entity if possible.
+          try {
+            $source->delete();
+          }
+          catch (\Exception $e) {
+            // Continue regardless; the media entity will be deleted below.
+          }
+        }
+      }
+
+      // Delete the media entity.
+      $media->delete();
+
+      return new JsonResponse(['status' => 'ok', 'message' => $this->t('Media deleted successfully.')]);
+    }
+    catch (\Exception $e) {
+      return new JsonResponse(['error' => $this->t('Failed to delete media: @msg', ['@msg' => $e->getMessage()]), 'access' => FALSE], 500);
+    }
+  }
+
 }

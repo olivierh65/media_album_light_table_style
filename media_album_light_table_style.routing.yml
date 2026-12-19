@@ -145,3 +145,12 @@ media_light_table_album_progress:
     token: '[A-Za-z0-9_-]+'
   options:
     no_cache: TRUE
+
+media_light_table_delete_media:
+  path: '/media-light-table/delete-media/{media_id}'
+  methods: ['POST']
+  defaults:
+    _controller: '\Drupal\media_album_light_table_style\Controller\MediaActionController::deleteMedia'
+  requirements:
+    _permission: 'administer media'
+    media_id: \d+
