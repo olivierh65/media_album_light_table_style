@@ -358,9 +358,10 @@ class AlbumUploadController extends ControllerBase {
       }
     }
 
-    // Full persistence pipeline: contrib presave hooks on the local
-    // staging file (EXIF rotation, video thumbnail), faststart, copy to
-    // the album scheme, Media creation. Idempotent for an existing
+    // Full persistence pipeline: local EXIF rotation, copy to the album
+    // scheme, Media creation. Thumbnail/EXIF/faststart are deferred to
+    // the background worker when the bundle carries the processing-status
+    // field (MediaSaver defer mode); idempotent for an existing
     // destination file.
     $this->progressPhase($request, 'creating', (string) $this->t('Creating media…'));
     $saved = $this->mediaSaver->saveMediaFromLocal(
@@ -373,7 +374,8 @@ class AlbumUploadController extends ControllerBase {
       1,
       '',
       $fields,
-      FALSE
+      FALSE,
+      TRUE
     );
 
     $media = $saved['media'] ?? NULL;
@@ -756,12 +758,21 @@ class AlbumUploadController extends ControllerBase {
    * Gets a medium thumbnail URL for a freshly created media.
    */
   protected function getMediaThumbnail(Media $media): ?string {
-    $thumbnail = $media->get('thumbnail')->entity ?? NULL;
-    if (!$thumbnail) {
-      return NULL;
+    $has_real_thumbnail = function_exists('media_album_av_common_has_real_thumbnail')
+      ? media_album_av_common_has_real_thumbnail($media)
+      : ($media->hasField('thumbnail') && !$media->get('thumbnail')->isEmpty());
+    $thumbnail = $has_real_thumbnail ? ($media->get('thumbnail')->entity ?? NULL) : NULL;
+    if ($thumbnail) {
+      $url = ImageStyle::load('medium')->buildUrl($thumbnail->getFileUri());
+      return $this->fileUrlGenerator->generateAbsoluteString($url);
     }
-    $url = ImageStyle::load('medium')->buildUrl($thumbnail->getFileUri());
-    return $this->fileUrlGenerator->generateAbsoluteString($url);
+    // Video thumbnail is computed in batch (or still points to Drupal's
+    // generic icon): show our generic video placeholder until the worker
+    // has generated the real thumbnail.
+    if ($media->getSource()->getPluginId() === 'video_file') {
+      return media_album_av_common_video_placeholder_url();
+    }
+    return NULL;
   }
 
 }

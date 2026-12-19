@@ -15,6 +15,7 @@ use Drupal\views\Plugin\views\style\StylePluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\image\Entity\ImageStyle;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
+use Drupal\Core\Url;
 use Drupal\media_album_av_common\Traits\MediaTrait;
 use Drupal\media_album_av_common\Service\AlbumGroupingConfigService;
 use Drupal\node\Entity\Node;
@@ -1478,6 +1479,60 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       $media_info = $this->getMediaRowFullInfo($row, $this->options['image_thumbnail_style'] ?? NULL);
       if ($media_thumbnail || $media_info) {
         $link_access = $this->getLinkAccessInfo($row, $media, $nid);
+        // Deferred-processing status (when the bundle carries the
+        // media_album_av_processing_status field type): NULL when ready
+        // or unsupported, so the template only adds a framing class for
+        // medias still waiting / processing / failed.
+        $processing_status = NULL;
+        $relaunch_url = NULL;
+        if (\Drupal::hasService('media_album_av_common.media_processing')) {
+          $status = \Drupal::service('media_album_av_common.media_processing')->getStatus($media);
+          if ($status !== 'ready') {
+            $processing_status = $status;
+          }
+        }
+        // Per-media (re)launch link (single media enqueue, token-protected
+        // route in media_drop). NULL when the route/module is absent.
+        if (in_array($processing_status, ['pending', 'failed'], TRUE)) {
+          try {
+            $relaunch_url = Url::fromRoute('media_drop.run_processing_one', ['media_id' => $media->id()], [
+              'query' => ['token' => \Drupal::service('csrf_token')->get('media_drop_run_processing_one_' . $media->id())],
+            ])->toString();
+          }
+          catch (\Throwable) {
+            $relaunch_url = NULL;
+          }
+        }
+        // Per-video re-encode link: offered while deferred processing is
+        // pending/failed, or when the media was never marked video-checked
+        // (cheap flag read, no probing at render time). The endpoint
+        // transcodes to browser MP4 + regenerates the thumbnail through
+        // the shared single-media treatment service.
+        $reencode_url = NULL;
+        $is_video = FALSE;
+        try {
+          $src_field = $media->getSource()->getConfiguration()['source_field'] ?? '';
+          $src_file = ($src_field !== '' && $media->hasField($src_field)) ? $media->get($src_field)->entity : NULL;
+          $is_video = $src_file !== NULL && str_starts_with((string) $src_file->getMimeType(), 'video/');
+        }
+        catch (\Throwable) {
+          $is_video = FALSE;
+        }
+        $video_check_unchecked = $media->hasField('field_media_album_av_video_check')
+          && empty($media->get('field_media_album_av_video_check')->value);
+        if ($is_video && ($processing_status !== NULL || $video_check_unchecked)) {
+          try {
+            $reencode_url = Url::fromRoute('media_drop.run_processing_one', ['media_id' => $media->id()], [
+              'query' => [
+                'mode' => 'reencode',
+                'token' => \Drupal::service('csrf_token')->get('media_drop_run_video_' . $media->id()),
+              ],
+            ])->toString();
+          }
+          catch (\Throwable) {
+            $reencode_url = NULL;
+          }
+        }
         $medias[] = [
           'thumbnail' => $media_thumbnail,
           'media' => $media_info,
@@ -1487,6 +1542,13 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
           'link_access' => $link_access,
           // Visible dans la galerie publique de cet album ?
           'is_hidden_in_gallery' => !$link_access['in_gallery'],
+          'processing_status' => $processing_status,
+          'relaunch_url' => $relaunch_url,
+          'reencode_url' => $reencode_url,
+          // Le bouton « images similaires » pHash n'a de sens que pour les
+          // médias image : seuls leurs bundles portent le champ d'empreinte
+          // (les vidéos n'ont pas de champ phash et l'endpoint répondrait 400).
+          'phash_eligible' => $media->hasField('field_media_album_av_phash'),
           // Description du média (field_media_album_av_description),
           // affichée/éditable sous la vignette. NULL quand le bundle du
           // média n'a pas ce champ (le template ne rend alors rien) ;
