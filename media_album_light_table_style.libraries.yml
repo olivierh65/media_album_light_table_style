@@ -27,6 +27,7 @@ media-light-table:
     js/media-light-table-phash.js: {}
     js/media-light-table-menu-debug.js: {}
     js/media-light-table-upload.js: {}
+    js/media-light-table-add-existing.js: {}
     js/media-light-table-description.js: {}
   dependencies:
     - core/drupal

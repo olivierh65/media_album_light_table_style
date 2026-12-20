@@ -19,6 +19,7 @@ use Drupal\Core\Url;
 use Drupal\media_album_av_common\Traits\MediaTrait;
 use Drupal\media_album_av_common\Service\AlbumGroupingConfigService;
 use Drupal\node\Entity\Node;
+use Drupal\media_album_light_table_style\Form\AlbumAddExistingMediaForm;
 use Drupal\media_album_light_table_style\Form\AlbumUploadAttributesForm;
 use Drupal\media_album_light_table_style\Form\MediaLightTableActionsForm;
 use Drupal\Component\Utility\Crypt;
@@ -1238,11 +1239,20 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       $default_event_label = $term ? $term->label() : '';
     }
 
+    $add_existing = NULL;
+    if ($node->access('update') && \Drupal::moduleHandler()->moduleExists('entity_browser')) {
+      $browser = $this->entityTypeManager->getStorage('entity_browser')->load('media_directories_modal');
+      if ($browser) {
+        $add_existing = \Drupal::formBuilder()->getForm(AlbumAddExistingMediaForm::class, $nid);
+      }
+    }
+
     return [
       'nid' => $nid,
       'published' => $node->isPublished(),
       'phash_enabled' => \Drupal::moduleHandler()->moduleExists('media_album_av_phash'),
       'attributes_form' => \Drupal::formBuilder()->getForm(AlbumUploadAttributesForm::class, $nid),
+      'add_existing' => $add_existing,
       'vocabularies' => $this->uploadTaxonomyOptions['vocabularies'],
       'autocomplete_urls' => $this->uploadTaxonomyOptions['autocomplete_urls'],
       'defaults' => [
