@@ -9,7 +9,7 @@
  * album-specific parts: one dropzone per album group, common attributes
  * (taxonomy fields accept existing terms via autocomplete or free-text
  * new values, resolved server-side), and page reload on completion so
- * new media appear in their event/category groups.
+ * new media appear in their event/moment groups.
  */
 
 (function (Drupal, drupalSettings, once) {
@@ -129,7 +129,7 @@
             // BC *_tid/*_label params parsed from the grouped widgets.
             [
               ["event", "field_media_album_av_event"],
-              ["category", "field_media_album_av_category"],
+              ["moment", "field_media_album_av_moment"],
               ["author", "field_media_album_av_author"],
             ].forEach(function (pair) {
               var taxo = taxonomy(grouped[pair[1]] || "");
@@ -170,7 +170,7 @@
               });
             }
             if (success > 0) {
-              // Reload so the new media appear in their event/category
+              // Reload so the new media appear in their event/moment
               // groups (the album filter lives in the URL and survives).
               setTimeout(function () {
                 window.location.reload();
