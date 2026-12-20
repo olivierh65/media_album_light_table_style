@@ -1101,9 +1101,56 @@
             actionBtn.handleExecuteActionResponse();
           },
         );
+        // Rafraîchissement ciblé après une action qui modifie les valeurs des
+        // médias sans les déplacer ni les trier (ex. "Edit media (grouped)").
+        (actionBtn._jQuery || jQuery(actionBtn)).on(
+          "refreshLightTableResponse",
+          function () {
+            refreshLightTable(actionBtn);
+          },
+        );
       });
 
       // --- Fonctions utilitaires ---
+      /**
+       * Recharge uniquement la light table courante (pas la page entière).
+       *
+       * La vue est re-rendue par le serveur puis remplacée dans le DOM, et les
+       * behaviors Drupal sont réattachés, comme pour la vue Manage de media_drop.
+       */
+      function refreshLightTable(fromElement) {
+        const current =
+          fromElement?.closest?.(".draggable-flexgrid[data-view-id]") ||
+          document.querySelector(".draggable-flexgrid[data-view-id]");
+        if (!current) return;
+        const viewId = current.getAttribute("data-view-id") || "";
+        const displayId = current.getAttribute("data-display-id") || "";
+        fetch(window.location.href, {
+          headers: {
+            Accept: "text/html",
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          credentials: "same-origin",
+        })
+          .then((response) => {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            return response.text();
+          })
+          .then((html) => {
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            let selector = `.draggable-flexgrid[data-view-id="${viewId}"]`;
+            if (displayId) selector += `[data-display-id="${displayId}"]`;
+            const fresh = doc.querySelector(selector);
+            if (!fresh || !current.isConnected) return;
+            const imported = document.importNode(fresh, true);
+            current.replaceWith(imported);
+            if (window.Drupal && Drupal.attachBehaviors) {
+              Drupal.attachBehaviors(imported, window.drupalSettings || {});
+            }
+          })
+          .catch(() => {});
+      }
+
       function updateSelectionCountForGroup(albumView, albumGrp) {
         if (!albumView || !albumGrp) return;
 
