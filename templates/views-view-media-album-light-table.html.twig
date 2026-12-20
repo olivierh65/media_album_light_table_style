@@ -321,6 +321,14 @@
 							</div>
 						{% endif %}
 						</details>
+						{% if group.upload.add_existing|default(null) %}
+							<details class="media-light-table-add-existing">
+								<summary>{{ 'Add existing media to this album'|t }}</summary>
+								<div class="media-light-table-add-existing-content">
+									{{ group.upload.add_existing }}
+								</div>
+							</details>
+						{% endif %}
 					</div>
 				{% endif %}
 				{# L'action globale « images similaires » passe par le menu d'actions

@@ -144,3 +144,38 @@
   color: #333;
   margin: 0.75rem 0 0.5rem;
 }
+
+/* Add existing media from the media library (collapsed by default). */
+.media-light-table-add-existing {
+  margin-top: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #e0e0e0;
+}
+
+.media-light-table-add-existing summary {
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+}
+
+.media-light-table-add-existing-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.media-light-table-add-existing-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.media-light-table-add-existing-form .form-actions {
+  margin: 0;
+}
+
+.media-light-table-add-existing-selected {
+  font-size: 0.875rem;
+  color: #555;
+}
