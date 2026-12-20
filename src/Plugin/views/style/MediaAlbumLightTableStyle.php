@@ -1216,7 +1216,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     if ($this->uploadTaxonomyOptions === NULL) {
       $vocabularies = [
         'event' => $this->taxonomyVocabularyForMediaField('field_media_album_av_event'),
-        'category' => $this->taxonomyVocabularyForMediaField('field_media_album_av_category'),
+        'moment' => $this->taxonomyVocabularyForMediaField('field_media_album_av_moment'),
         'author' => $this->taxonomyVocabularyForMediaField('field_media_album_av_author'),
       ];
       $autocomplete_urls = [];

@@ -452,8 +452,8 @@ class AlbumUploadController extends ControllerBase {
    * filters, this keeps validation explicit):
    * - title: from the title mode (file name / common text with an optional
    *   {filename} placeholder / empty),
-   * - description, event group: plain text,
-   * - event, category, author: taxonomy terms from the autocomplete
+   * - description: plain text,
+   * - event, moment, author: taxonomy terms from the autocomplete
    *   fields (existing term by id/label, or new term created when the
    *   field allows autocreate),
    * - directory: the album preferred directory (media_directories).
@@ -475,14 +475,9 @@ class AlbumUploadController extends ControllerBase {
       $fields['field_media_album_av_description'] = $description;
     }
 
-    $event_group = trim(strip_tags((string) $request->request->get('event_group', '')));
-    if ($event_group !== '') {
-      $fields['field_media_album_av_event_group'] = mb_substr($event_group, 0, 255);
-    }
-
     foreach ([
       'event' => 'field_media_album_av_event',
-      'category' => 'field_media_album_av_category',
+      'moment' => 'field_media_album_av_moment',
       'author' => 'field_media_album_av_author',
     ] as $input => $field_name) {
       $tid = $this->resolveTaxonomyInput($request, $bundle, $field_name, $input);
@@ -535,7 +530,7 @@ class AlbumUploadController extends ControllerBase {
    * - an autocomplete-encoded label ("123|Label" or "Label (123)"),
    * - a plain label matching an existing term in the field vocabulary,
    * - a plain new label, created only when the field allows autocreate
-   *   (module settings category/author autocreate flags, or the field
+   *   (module settings moment/author autocreate flags, or the field
    *   handler_settings auto_create flag).
    *
    * Term creation reuses TaxonomyTrait::findOrCreateTaxonomyTerm().
@@ -605,7 +600,7 @@ class AlbumUploadController extends ControllerBase {
    * Whether creating new terms is allowed for this field.
    *
    * Mirrors the ecosystem rule: the module settings autocreate flags
-   * (category_fields/author_fields per media type) OR the field
+   * (moment_fields/author_fields per media type) OR the field
    * handler_settings auto_create flag.
    */
   protected function isAutocreateAllowed(string $bundle, string $field_name): bool {

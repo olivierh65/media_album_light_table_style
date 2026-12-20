@@ -310,7 +310,8 @@
 						<div class="media-light-table-upload-buttons">
 							<button type="button" class="button media-light-table-upload-files">{{ 'Choose files'|t }}</button>
 							<button type="button" class="button media-light-table-upload-folder">{{ 'Choose folder'|t }}</button>
-							<input type="file" class="media-light-table-upload-folder-input" multiple webkitdirectory directory hidden accept="image/*,video/*">
+							<input id="media-light-table-upload-folder-input-{{ group.upload.nid }}" type="file" class="media-light-table-upload-folder-input" multiple webkitdirectory directory hidden accept="image/*,video/*">
+							<label for="media-light-table-upload-folder-input-{{ group.upload.nid }}" class="visually-hidden">{{ 'Choose folder'|t }}</label>
 						</div>
 						<div class="media-light-table-upload-status" aria-live="polite"></div>
 						{% if not group.upload.published %}
