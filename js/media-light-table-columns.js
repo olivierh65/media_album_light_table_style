@@ -40,12 +40,44 @@
       });
 
       // The light table can be refreshed by AJAX (new grids, replaced
-      // groups): refresh every control already initialized on the page.
+      // groups): mount the new action bars and refresh every control
+      // already initialized on the page.
       document
         .querySelectorAll(".media-light-table-columns-control")
-        .forEach((control) => controls.get(control)?.update());
+        .forEach((control) => {
+          mountActionBars(control);
+          controls.get(control)?.update();
+        });
     },
   };
+
+  /**
+   * Moves the group action forms into the toolbar actions zone.
+   *
+   * The forms are rendered inside each group (or once for global actions);
+   * moving the whole form keeps every input associated with it while giving
+   * the toolbar its two zones. Idempotent, so it is safe to call again after
+   * an AJAX refresh.
+   *
+   * @param {Element} control
+   *   The toolbar element.
+   */
+  function mountActionBars(control) {
+    const zone = control.querySelector(
+      ".media-light-table-columns-control__actions",
+    );
+    if (!zone) {
+      return;
+    }
+    const root = control.closest("[data-view-id]") || control.ownerDocument;
+    root
+      .querySelectorAll(".media-light-table-group-commandes")
+      .forEach((form) => {
+        if (form.parentElement !== zone) {
+          zone.appendChild(form);
+        }
+      });
+  }
 
   /**
    * Initializes one column control.

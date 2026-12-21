@@ -11,16 +11,35 @@
   top: var(--drupal-displace-offset-top, 0px);
   z-index: 400;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
-  margin-left: auto;
-  margin-bottom: 0.25rem;
-  padding: 0.2rem 0.4rem;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0 0 0.25rem;
+  padding: 0.25rem 0.4rem;
   background: rgba(255, 255, 255, 0.95);
   border: 1px solid #ddd;
   border-radius: 4px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   box-sizing: border-box;
+}
+
+/* Zone 1: the group action bars (mounted here by the JS). */
+.media-light-table-columns-control__actions {
+  flex: 1 1 20rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* Zone 2: column adjustment. */
+.media-light-table-columns-control__columns {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 
 .media-light-table-columns-label {
@@ -73,6 +92,24 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 560px) {
+  .media-light-table-columns-control {
+    gap: 0.25rem;
+    padding: 0.2rem;
+  }
+
+  /* On phones, the action zone takes a full row and the column
+     adjustment stays on its own row, always reachable. */
+  .media-light-table-columns-control__actions {
+    flex-basis: 100%;
+  }
+
+  .media-light-table-columns-control__columns {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 480px) {
   .media-light-table-columns-label {
     display: none;
@@ -80,7 +117,7 @@
 
   .media-light-table-columns-control {
     gap: 0.15rem;
-    padding: 0.15rem 0.25rem;
+    padding: 0.15rem 0.2rem;
   }
 
   .media-light-table-columns-value {

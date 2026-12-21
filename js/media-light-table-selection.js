@@ -60,6 +60,48 @@
     (drupalSettings?.dragtool?.lightTable?.thumbnail ??
       "media-light-table-thumbnail");
 
+  /**
+   * Returns the group container of an album group.
+   *
+   * @param {string} albumGrp
+   *   The album group id.
+   *
+   * @return {Element|null}
+   *   The group container.
+   */
+  function getGroupContainer(albumGrp) {
+    return document.querySelector(
+      `${groupContainerClass}[data-album-grp="${albumGrp}"]`,
+    );
+  }
+
+  /**
+   * Returns the action bar of an album group.
+   *
+   * The action forms are mounted in the unified toolbar by
+   * media-light-table-columns.js, so the bar is looked up from the document
+   * instead of the group container.
+   *
+   * @param {string} albumGrp
+   *   The album group id ("all" for the global bar).
+   *
+   * @return {Element|null}
+   *   The action bar.
+   */
+  function getActionBar(albumGrp) {
+    if (albumGrp === "all") {
+      return document.querySelector(
+        '.media-light-table-group-info-action[data-global="1"]',
+      );
+    }
+    const form = document.querySelector(
+      `.media-light-table-group-commandes[data-album-grp="${albumGrp}"]`,
+    );
+    return form
+      ? form.querySelector(".media-light-table-group-info-action")
+      : null;
+  }
+
   // Définir vos fonctions dans la portée globale ou Drupal
   window.MediaAlbumFunctions = {
     /**
@@ -224,13 +266,11 @@
     },
 
     prepareActionData: function (albumGrp) {
-      const albumView = document.querySelector(
-        `${groupContainerClass}[data-album-grp="${albumGrp}"]`,
-      );
+      const albumView = getGroupContainer(albumGrp);
       if (!albumView) return null;
 
-      const actionType = albumView.querySelector(
-        `#media-light-table-action-select-${albumGrp}`,
+      const actionType = document.getElementById(
+        `media-light-table-action-select-${albumGrp}`,
       )?.value;
       if (!actionType) return null;
 
@@ -425,13 +465,11 @@
           timestamp: new Date().toISOString(),
         };
       }
-      const albumView = document.querySelector(
-        `${groupContainerClass}[data-album-grp="${albumGrp}"]`,
-      );
+      const albumView = getGroupContainer(albumGrp);
       if (!albumView) return null;
 
-      const actionType = albumView.querySelector(
-        `#media-light-table-action-select-${albumGrp}`,
+      const actionType = document.getElementById(
+        `media-light-table-action-select-${albumGrp}`,
       )?.value;
       if (!actionType) return null;
 
@@ -1273,9 +1311,6 @@
             }
             saveBtn.disabled = true; // pas de sauvegarde globale
             globalBar.classList.toggle("is-visible", totalSelected > 0);
-            if (typeof window.mediaLightTableSyncBars === "function") {
-              window.mediaLightTableSyncBars();
-            }
           }
           return;
         }
@@ -1293,27 +1328,22 @@
         );
         const hasChanges = reorganizationState[albumGrp] || false;
 
-        let groupContainer = null;
-        gridsInGroup.forEach((grid) => {
-          if (!groupContainer) groupContainer = grid.closest(groupContainerClass);
-        });
-        if (!groupContainer) return;
-        const counterWrapper = groupContainer.querySelector(counterWrapperClass);
+        // Le bandeau d'actions est monté dans la barre unifiée, hors du
+        // conteneur de groupe.
+        const actionBar = getActionBar(albumGrp);
+        if (!actionBar) return;
+        const counterWrapper = actionBar.querySelector(counterWrapperClass);
         if (!counterWrapper) return;
         const counter = counterWrapper.querySelector(counterClass);
         const saveBtn = counterWrapper.querySelector(saveButtonClass);
         if (!counter || !saveBtn) return;
 
-        // Le bandeau d'actions complet (compteur + barre d'actions).
-        const actionBar = groupContainer.querySelector(
-          ".media-light-table-group-info-action",
-        );
         // Le bouton de sauvegarde n'est présent que si la réorganisation est
         // activée pour ce style (sinon il porte la classe "visually-hidden").
         const reorgEnabled = !saveBtn.classList.contains("visually-hidden");
 
         // Mettre à jour le champ caché avec le nombre d'éléments sélectionnés
-        const hiddenCountField = albumView.querySelector(
+        const hiddenCountField = actionBar.querySelector(
           `#selected-items-count-${albumGrp}`,
         );
         if (hiddenCountField) {
@@ -1331,25 +1361,16 @@
 
         // N'ouvrir le bandeau que lorsqu'il y a quelque chose à traiter :
         // des éléments sélectionnés, ou une réorganisation à sauvegarder.
-        // Cela évite que les bandeaux vides de tous les groupes se superposent
-        // au chargement de la page (ils sont en position: fixed).
-        if (actionBar) {
-          actionBar.classList.toggle(
-            "is-visible",
-            totalSelected > 0 || (hasChanges && reorgEnabled),
-          );
-        }
-
-        // Recalculer la position/empilement des bandeaux fixes après ouverture
-        // ou fermeture de celui-ci.
-        if (typeof window.mediaLightTableSyncBars === "function") {
-          window.mediaLightTableSyncBars();
-        }
+        actionBar.classList.toggle(
+          "is-visible",
+          totalSelected > 0 || (hasChanges && reorgEnabled),
+        );
       }
 
       function prepareReorgData(saveBtn) {
         const albumGrp = saveBtn.dataset.albumGrp;
-        const albumView = saveBtn.closest(groupContainerClass);
+        const albumView =
+          getGroupContainer(albumGrp) || saveBtn.closest(groupContainerClass);
         if (!albumView) return;
 
         const mediaOrder = [];
@@ -1383,16 +1404,19 @@
             }, grid);
           });
 
-        const hiddenInput = albumView.querySelector(`#reorg-data-${albumGrp}`);
+        // The action form is mounted in the unified toolbar, outside the
+        // group container: look the hidden field up from the document.
+        const hiddenInput = document.getElementById(`reorg-data-${albumGrp}`);
         if (hiddenInput) hiddenInput.value = JSON.stringify(mediaOrder);
       }
 
       function prepareActionData(actionBtn) {
         const albumGrp = actionBtn.dataset.albumGrp;
-        const albumView = actionBtn.closest(groupContainerClass);
-        const actionType = albumView.querySelector(
-          "#media-light-table-action-select-" + albumGrp,
-        ).value;
+        const albumView =
+          getGroupContainer(albumGrp) || actionBtn.closest(groupContainerClass);
+        const actionType = document.getElementById(
+          "media-light-table-action-select-" + albumGrp,
+        )?.value;
 
         if (!albumView || !actionType) return;
 
