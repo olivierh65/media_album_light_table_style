@@ -1266,6 +1266,11 @@
             if (refreshedGroups.length && window.Drupal && Drupal.attachBehaviors) {
               Drupal.attachBehaviors(current, window.drupalSettings || {});
             }
+            // The thumbnails were re-rendered: let the lazy loader observe
+            // the new images instead of downloading them all at once.
+            if (typeof Drupal.mediaLightTableLazyloadUpdate === "function") {
+              Drupal.mediaLightTableLazyloadUpdate(current);
+            }
             // Refreshed items are not selected: resync counter and bars.
             refreshedGroups.forEach((group) => {
               updateSelectionCountForGroup(
