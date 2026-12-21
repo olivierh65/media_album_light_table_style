@@ -163,6 +163,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // Distance before the viewport at which thumbnails start loading
     // (IntersectionObserver rootMargin, in pixels).
     $options['lazy_load_threshold'] = ['default' => 200];
+    // Maximum number of simultaneous thumbnail downloads.
+    $options['lazy_load_max_concurrent'] = ['default' => 5];
     $options['field_groups'] = ['default' => []];
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
@@ -258,6 +260,16 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#max' => 5000,
       '#step' => 50,
       '#parents' => ['style_options', 'lazy_load_threshold'],
+    ];
+
+    $form['visu_params']['lazy_load_max_concurrent'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Maximum simultaneous downloads'),
+      '#description' => $this->t('Number of thumbnails downloaded at the same time. Lower it when the server reaches its resource limits.'),
+      '#default_value' => $this->options['lazy_load_max_concurrent'] ?? 5,
+      '#min' => 1,
+      '#max' => 30,
+      '#parents' => ['style_options', 'lazy_load_max_concurrent'],
     ];
 
     $form['visu_params']['justify'] = [
@@ -736,6 +748,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // media-light-table-lazyload.js).
     $build['#attached']['drupalSettings']['mediaLightTableLazyload'] = [
       'threshold' => max(0, (int) ($this->options['lazy_load_threshold'] ?? 200)),
+      'maxConcurrent' => max(1, (int) ($this->options['lazy_load_max_concurrent'] ?? 5)),
     ];
 
     // Pass available actions to drupalSettings.
