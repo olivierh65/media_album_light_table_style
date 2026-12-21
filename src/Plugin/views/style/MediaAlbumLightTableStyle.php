@@ -153,9 +153,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   protected function defineOptions() {
     $options = parent::defineOptions();
 
-    // Single derivative for every zoom level: the browser scales it down to
-    // the grid size, so changing the column count never re-downloads images.
-    $options['image_thumbnail_style'] = ['default' => 'large'];
     $options['columns'] = ['default' => 6];
     $options['gap'] = ['default' => '10px'];
     $options['justify'] = ['default' => 'flex-start'];
@@ -226,25 +223,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $form['grouping']['#title'] = $this->t('Grouping options');
     $form['grouping']['#open'] = FALSE;
 
-    // Image styles for thumbnails.
-    $image_styles = ImageStyle::loadMultiple();
-    foreach ($image_styles as $style => $image_style) {
-      $image_thumbnail_style[$image_style->id()] = $image_style->label();
-    }
-    $default_style = '';
-    if (isset($this->options['image']['image_thumbnail_style']) && $this->options['image']['image_thumbnail_style']) {
-      $default_style = $this->options['image']['image_thumbnail_style'];
-    }
-    elseif (isset($image_styles['image']['medium'])) {
-      $default_style = 'medium';
-    }
-    elseif (isset($image_styles['image']['thumbnail'])) {
-      $default_style = 'thumbnail';
-    }
-    elseif (!empty($image_styles)) {
-      $default_style = array_key_first($image_styles);
-    }
-
     $form['visu_params'] = [
       '#type' => 'details',
       '#title' => $this->t('Visual parameters'),
@@ -266,15 +244,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['gap'],
       '#description' => $this->t('CSS gap value (e.g., 20px, 1rem, 2em)'),
       '#parents' => ['style_options', 'gap'],
-    ];
-
-    $form['visu_params']['image_thumbnail_style'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Thumbnail style'),
-      '#options' => $image_thumbnail_style,
-      '#default_value' => $this->options['image_thumbnail_style'] ?? $default_style,
-      '#description' => $this->t('Select an image style to apply to the thumbnails.'),
-      '#parents' => ['style_options', 'image_thumbnail_style'],
     ];
 
     $form['visu_params']['justify'] = [
@@ -1461,6 +1430,40 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   }
 
   /**
+   * Resolves the thumbnail image style for one album group.
+   *
+   * The album's own light table setting wins (field_mav_light_table_style or
+   * the light_table_style key of its grouping configuration), then the global
+   * media_album_av.settings value. A single derivative is used for every
+   * zoom level: the browser scales it to the grid size.
+   *
+   * @param int|string|null $nid
+   *   The album node ID when the group belongs to one.
+   *
+   * @return string
+   *   An existing image style ID.
+   */
+  protected function resolveThumbnailStyle($nid = NULL): string {
+    $style = '';
+    if ($nid && ($album = Node::load((int) $nid))) {
+      $style = $this->groupingConfigService->getNodeLightTableStyleConfig($album, TRUE);
+    }
+
+    if ($style === '') {
+      $style = \Drupal::hasService('media_album_av.album_config')
+        ? \Drupal::service('media_album_av.album_config')->getPreferredLightTableStyle()
+        : (string) \Drupal::config('media_album_av.settings')->get('prefered_light_table_style');
+    }
+
+    if ($style === '' || !ImageStyle::load($style)) {
+      // "large" (480px) matches the maximum zoom height of the column control.
+      $style = 'large';
+    }
+
+    return $style;
+  }
+
+  /**
    * Build album data from grouped rows.
    *
    * @param array $rows
@@ -1474,7 +1477,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   private function buildAlbumDataFromGroup($rows, $group_index, $nid = NULL) {
     $medias = [];
 
-    $thumbnail_style = $this->options['image_thumbnail_style'] ?? NULL;
+    $thumbnail_style = $this->resolveThumbnailStyle($nid);
 
     foreach ($rows as $index => $row) {
       $this->view->row_index = $index;
