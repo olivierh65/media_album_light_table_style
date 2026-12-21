@@ -30,7 +30,7 @@
    *
    * @type {number}
    */
-  let maxConcurrent = 5;
+  let maxConcurrent = 10;
 
   /**
    * Number of downloads currently active.
@@ -216,8 +216,8 @@
     }
 
     const config = settings?.mediaLightTableLazyload ?? {};
-    const threshold = Number.parseInt(config.threshold ?? 200, 10);
-    const concurrent = Number.parseInt(config.maxConcurrent ?? 5, 10);
+    const threshold = Number.parseInt(config.threshold ?? 1200, 10);
+    const concurrent = Number.parseInt(config.maxConcurrent ?? 10, 10);
     maxConcurrent =
       Number.isFinite(concurrent) && concurrent > 0 ? concurrent : 5;
 
@@ -235,7 +235,7 @@
       data_src: "mlt-src",
       data_srcset: "mlt-srcset",
       data_sizes: "mlt-sizes",
-      threshold: Number.isFinite(threshold) ? threshold : 200,
+      threshold: Number.isFinite(threshold) ? threshold : 1200,
       // Leaving the viewport is handled by cancel() through callback_exit.
       cancel_on_exit: false,
       callback_enter: (el) => enqueue(el),

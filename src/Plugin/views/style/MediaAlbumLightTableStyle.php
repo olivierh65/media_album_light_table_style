@@ -162,9 +162,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['use_column_control'] = ['default' => TRUE];
     // Distance before the viewport at which thumbnails start loading
     // (IntersectionObserver rootMargin, in pixels).
-    $options['lazy_load_threshold'] = ['default' => 200];
+    $options['lazy_load_threshold'] = ['default' => 1200];
     // Maximum number of simultaneous thumbnail downloads.
-    $options['lazy_load_max_concurrent'] = ['default' => 5];
+    $options['lazy_load_max_concurrent'] = ['default' => 10];
     $options['field_groups'] = ['default' => []];
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
@@ -255,7 +255,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#type' => 'number',
       '#title' => $this->t('Lazy loading threshold (px)'),
       '#description' => $this->t('Distance before the viewport at which thumbnails start loading. 0 loads only the thumbnails actually visible.'),
-      '#default_value' => $this->options['lazy_load_threshold'] ?? 200,
+      '#default_value' => $this->options['lazy_load_threshold'] ?? 1200,
       '#min' => 0,
       '#max' => 5000,
       '#step' => 50,
@@ -266,7 +266,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#type' => 'number',
       '#title' => $this->t('Maximum simultaneous downloads'),
       '#description' => $this->t('Number of thumbnails downloaded at the same time. Lower it when the server reaches its resource limits.'),
-      '#default_value' => $this->options['lazy_load_max_concurrent'] ?? 5,
+      '#default_value' => $this->options['lazy_load_max_concurrent'] ?? 10,
       '#min' => 1,
       '#max' => 30,
       '#parents' => ['style_options', 'lazy_load_max_concurrent'],
@@ -747,8 +747,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     // Prefetch distance of the thumbnail lazy loader (see
     // media-light-table-lazyload.js).
     $build['#attached']['drupalSettings']['mediaLightTableLazyload'] = [
-      'threshold' => max(0, (int) ($this->options['lazy_load_threshold'] ?? 200)),
-      'maxConcurrent' => max(1, (int) ($this->options['lazy_load_max_concurrent'] ?? 5)),
+      'threshold' => max(0, (int) ($this->options['lazy_load_threshold'] ?? 1200)),
+      'maxConcurrent' => max(1, (int) ($this->options['lazy_load_max_concurrent'] ?? 10)),
     ];
 
     // Pass available actions to drupalSettings.
