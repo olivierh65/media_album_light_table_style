@@ -36,7 +36,6 @@ media-light-table:
     - core/once
     - core/drupal.autocomplete
     - media_album_av_common/sortablejs
-    - media_album_av_common/image-throttle
     - media_album_av_common/media_upload_dropzone
 
 media-light-table-actions:

@@ -159,7 +159,7 @@ Ce module fournit un **plugin Views Style complet** pour galerie média légère
 **Librairies JS/CSS:**
 - `media-light-table` (JS: manage-image, button, filters, more-info, edit-modal, selection; CSS: table, controls, groups, edit-modal, modal, actions, manage-image, selection)
 - `media-light-table-actions` (JS: selection, CSS: actions)
-- Dépendances: `core/drupal`, `core/once`, `media_album_av_common/sortablejs`, `media_album_av_common/image-throttle`
+- Dépendances: `core/drupal`, `core/once`, `media_album_av_common/sortablejs`
 
 **Services injectés (plugin):**
 - `file_url_generator`, `entity_type_manager`, `stream_wrapper_manager`, `grouping_config_service`
