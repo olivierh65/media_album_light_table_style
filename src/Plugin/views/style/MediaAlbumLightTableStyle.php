@@ -159,6 +159,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['justify'] = ['default' => 'flex-start'];
     $options['align'] = ['default' => 'stretch'];
     $options['responsive'] = ['default' => TRUE];
+    // On-page control reducing the number of columns (bigger thumbnails).
+    $options['use_column_control'] = ['default' => TRUE];
     $options['field_groups'] = ['default' => []];
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
@@ -321,6 +323,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['use_actions'] ?? TRUE,
       '#description' => $this->t('Display an actions toolbar for media items.'),
       '#parents' => ['style_options', 'use_actions'],
+    ];
+
+    $form['options']['use_column_control'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Enable column count control'),
+      '#default_value' => $this->options['use_column_control'] ?? TRUE,
+      '#description' => $this->t('Display a control in the light table to reduce the number of columns (bigger thumbnails). The device standard column count always remains the maximum, so the responsive display is preserved.'),
+      '#parents' => ['style_options', 'use_column_control'],
     ];
 
     $form['options']['use_save_reorg'] = [

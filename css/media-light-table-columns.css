@@ -1,0 +1,89 @@
+/**
+ * Column count control for the media light table.
+ *
+ * Sticky compact bar shown at the top of the light table. The JS only
+ * changes --mlt-item-min on the album grids: the grids stay auto-fill, so
+ * the responsive behaviour is preserved.
+ */
+
+.media-light-table-columns-control {
+  position: sticky;
+  top: var(--drupal-displace-offset-top, 0px);
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  margin-bottom: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+}
+
+.media-light-table-columns-label {
+  margin-right: 0.25rem;
+  color: #555;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.media-light-table-columns-value {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.media-light-table-columns-btn,
+.media-light-table-columns-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 0.4rem;
+  border: 1px solid #0071b8;
+  border-radius: 4px;
+  background: #fff;
+  color: #0071b8;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.media-light-table-columns-btn:hover:not(:disabled),
+.media-light-table-columns-reset:hover:not(:disabled) {
+  background: #0071b8;
+  color: #fff;
+}
+
+.media-light-table-columns-btn:disabled,
+.media-light-table-columns-reset:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.media-light-table-columns-btn:focus-visible,
+.media-light-table-columns-reset:focus-visible {
+  outline: 2px solid #0071b8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .media-light-table-columns-label {
+    display: none;
+  }
+
+  .media-light-table-columns-control {
+    gap: 0.15rem;
+    padding: 0.15rem 0.25rem;
+  }
+
+  .media-light-table-columns-value {
+    min-width: 3.5rem;
+  }
+}

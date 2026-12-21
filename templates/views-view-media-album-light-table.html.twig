@@ -191,11 +191,11 @@
 		{% if albums|length == 0 %}
 			{# only taxonmy are elligible to be draggable #}
 			{% if group.field_target_type == "taxonomy_term" %}
-				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %} empty-state" data-album-id="empty-album" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-columns="{{ columns }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}"></div>
+				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %} empty-state" data-album-id="empty-album" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-columns="{{ columns }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--mlt-item-min, 190px), 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}"></div>
 			{% endif %}
 		{% else %}
 			{% for album in albums %}
-				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %}{% if not album.medias %} empty-state{% endif %}" data-album-id="{{ album.id }}" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}">
+				<div class="media-grid {{ options.css_selectors.gridContainer }} {% if group.field_target_type == " taxonomy_term" %}album-group-{{ album_group }} js-draggable-flexgrid draggable-flexgrid__grid {% endif %}{% if not album.medias %} empty-state{% endif %}" data-album-id="{{ album.id }}" data-album-grp="{{ album_group }}" data-termid="{{ termid }}" data-nid="{{ nid }}" data-gap="{{ gap }}" data-field-type="{{ group.field_type }}" data-field-name="{{ group.field_name }}" style="--mlt-gap: {{ gap }}; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--mlt-item-min, 190px), 100%), 1fr)); gap: {{ gap }};" data-level="{{ group.level }}">
 					{% if album.medias %}
 						{% for media_item in album.medias %}
 							{# Passer view et row_index à la macro, ainsi que les tokens de sécurité #}
@@ -257,6 +257,19 @@
 			{{ 'No content available.'|t }}
 		</div>
 	{% else %}
+
+		{# Column count control: reduces the number of columns (bigger
+		   thumbnails) without ever exceeding the device standard count,
+		   which stays the responsive maximum. #}
+		{% if options.use_column_control ?? true %}
+			<div class="media-light-table-columns-control" role="group" aria-label="{{ 'Number of columns'|t }}">
+				<span class="media-light-table-columns-label">{{ 'Columns'|t }}</span>
+				<button type="button" class="media-light-table-columns-btn mlt-columns-minus" aria-label="{{ 'Fewer columns'|t }}" title="{{ 'Fewer columns'|t }}">−</button>
+				<span class="media-light-table-columns-value" aria-live="polite">Auto</span>
+				<button type="button" class="media-light-table-columns-btn mlt-columns-plus" aria-label="{{ 'More columns'|t }}" title="{{ 'More columns'|t }}">+</button>
+				<button type="button" class="media-light-table-columns-reset mlt-columns-reset" aria-label="{{ 'Reset to automatic columns'|t }}" title="{{ 'Reset to automatic columns'|t }}">↺</button>
+			</div>
+		{% endif %}
 
 		{# Global actions bar (single bar for all groups) #}
 		{% if global_action %}
