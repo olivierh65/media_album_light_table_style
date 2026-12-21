@@ -49,3 +49,35 @@ function media_album_light_table_style_update_10001() {
     '@views' => $changed ? implode(', ', $changed) : t('none'),
   ]);
 }
+
+/**
+ * Use the album or global thumbnail style instead of a per-view one.
+ *
+ * The derivative is resolved from the album's own setting, then from
+ * media_album_av.settings, for every zoom level.
+ */
+function media_album_light_table_style_update_10002() {
+  $changed = [];
+  foreach (View::loadMultiple() as $view) {
+    $displays = $view->get('display');
+    $dirty = FALSE;
+    foreach ($displays as $display_id => $display) {
+      if (($display['display_options']['style']['type'] ?? '') !== 'media_album_light_table') {
+        continue;
+      }
+      if (isset($displays[$display_id]['display_options']['style']['options']['image_thumbnail_style'])) {
+        unset($displays[$display_id]['display_options']['style']['options']['image_thumbnail_style']);
+        $dirty = TRUE;
+      }
+    }
+    if ($dirty) {
+      $view->set('display', $displays);
+      $view->save();
+      $changed[] = $view->id();
+    }
+  }
+
+  return t('Light table views now use the album/global thumbnail style: @views', [
+    '@views' => $changed ? implode(', ', $changed) : t('none'),
+  ]);
+}
