@@ -1115,8 +1115,10 @@
       /**
        * Recharge uniquement la light table courante (pas la page entière).
        *
-       * La vue est re-rendue par le serveur puis remplacée dans le DOM, et les
-       * behaviors Drupal sont réattachés, comme pour la vue Manage de media_drop.
+       * Seul le contenu du groupe de niveau 0 est remplacé : la barre
+       * d'actions (et donc le bouton Exécuter avec son binding AJAX) reste
+       * en place. Le groupe est ensuite réattaché pour reconstruire les
+       * handlers de sélection sur les nouveaux médias.
        */
       function refreshLightTable(fromElement) {
         const current =
@@ -1142,11 +1144,97 @@
             if (displayId) selector += `[data-display-id="${displayId}"]`;
             const fresh = doc.querySelector(selector);
             if (!fresh || !current.isConnected) return;
-            const imported = document.importNode(fresh, true);
-            current.replaceWith(imported);
-            if (window.Drupal && Drupal.attachBehaviors) {
-              Drupal.attachBehaviors(imported, window.drupalSettings || {});
+
+            // data-album-grp is regenerated with rand() on every render:
+            // match groups on their stable term/node ids, then on order.
+            const groupKey = (group) =>
+              `${group.getAttribute("data-nid") || ""}|${group.getAttribute("data-termid") || ""}`;
+            const freshGroups = Array.from(
+              fresh.querySelectorAll(groupContainerClass),
+            );
+            const freshByKey = {};
+            freshGroups.forEach((group) => {
+              const key = groupKey(group);
+              (freshByKey[key] = freshByKey[key] || []).push(group);
+            });
+
+            const level0Selector =
+              ".media-light-table-level-0, .draggable-flexgrid__group-wrapper[data-level=\"0\"]";
+
+            const refreshedGroups = [];
+            Array.from(current.querySelectorAll(groupContainerClass)).forEach(
+              (group, index) => {
+                const key = groupKey(group);
+                const freshGroup =
+                  (freshByKey[key] && freshByKey[key].shift()) ||
+                  freshGroups[index];
+                if (!freshGroup) return;
+                const currentWrapper = group.querySelector(
+                  `:scope > ${level0Selector}`,
+                );
+                const freshWrapper = freshGroup.querySelector(
+                  `:scope > ${level0Selector}`,
+                );
+                if (!currentWrapper || !freshWrapper) {
+                  console.warn(
+                    "Light-table refresh: level-0 wrapper not found",
+                    {
+                      group: key,
+                      current: Boolean(currentWrapper),
+                      fresh: Boolean(freshWrapper),
+                    },
+                  );
+                  return;
+                }
+
+                const imported = document.importNode(freshWrapper, true);
+
+                // The fresh render regenerated every album_group id with
+                // rand(), while the preserved action bar keeps the current
+                // one. Align the imported subtree on the current id so the
+                // selection counter, the deselect-all button and the action
+                // payload keep finding their grids.
+                const freshGrp = freshGroup.getAttribute("data-album-grp") || "";
+                const currentGrp = group.getAttribute("data-album-grp") || "";
+                if (freshGrp && currentGrp && freshGrp !== currentGrp) {
+                  if (imported.getAttribute("data-album-grp") === freshGrp) {
+                    imported.setAttribute("data-album-grp", currentGrp);
+                  }
+                  imported
+                    .querySelectorAll(`[data-album-grp="${freshGrp}"]`)
+                    .forEach((element) => {
+                      element.setAttribute("data-album-grp", currentGrp);
+                    });
+                  imported
+                    .querySelectorAll(`.album-group-${freshGrp}`)
+                    .forEach((element) => {
+                      element.classList.remove(`album-group-${freshGrp}`);
+                      element.classList.add(`album-group-${currentGrp}`);
+                    });
+                }
+
+                currentWrapper.replaceWith(imported);
+
+                // The group element itself is kept, so its once marker must
+                // be cleared for the selection behavior to bind the new items.
+                once.remove("media-light-table-selection", group);
+                refreshedGroups.push(group);
+              },
+            );
+
+            // Attach on the flexgrid, not on the group: once() queries
+            // descendants of the context and would never match the group
+            // element itself. Already-processed elements are skipped by once.
+            if (refreshedGroups.length && window.Drupal && Drupal.attachBehaviors) {
+              Drupal.attachBehaviors(current, window.drupalSettings || {});
             }
+            // Refreshed items are not selected: resync counter and bars.
+            refreshedGroups.forEach((group) => {
+              updateSelectionCountForGroup(
+                group,
+                group.getAttribute("data-album-grp") || "",
+              );
+            });
           })
           .catch(() => {});
       }

@@ -214,7 +214,7 @@
 {% macro render_group_recursive(group, columns, gap, field_mapping_config, view, options) %}
 	{# Only render the group wrapper if it has content #}
 	{% if group.albums|length > 0 or (group.subgroups and group.subgroups|length > 0) %}
-		<div class="draggable-flexgrid__group-wrapper media-light-table-group-wrapper" data-level="{{ group.level }}" style="--level: {{ group.level }};">
+		<div class="draggable-flexgrid__group-wrapper media-light-table-group-wrapper{% if group.level == 0 %} media-light-table-level-0{% endif %}" data-level="{{ group.level }}" style="--level: {{ group.level }};">
 			<span class="draggable-flexgrid__grouping-name media-light-table-grouping-name" data-level="{{ group.level }}">
 				{{ group.taxo_name }}
 			</span>
