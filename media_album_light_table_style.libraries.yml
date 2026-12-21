@@ -1,8 +1,9 @@
 media-light-table:
-  version: 1.1
+  version: 1.3
   css:
     theme:
       css/media-light-table.css: {}
+      css/media-light-table-columns.css: {}
       css/media-light-table-controls.css: {}
       css/media-light-table-groups.css: {}
       css/media-light-table-edit-modal.css: {}
@@ -18,6 +19,7 @@ media-light-table:
     js/media-light-table-manage-image.js: {}
     js/media-light-table-button.js: {}
     js/media-light-table.js: {}
+    js/media-light-table-columns.js: {}
     js/media-light-table-selection.js: {}
     js/media-light-table-filters.js: {}
     js/media-light-table-more-info.js: {}
