@@ -1,0 +1,51 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for media_album_light_table_style.
+ */
+
+use Drupal\views\Entity\View;
+
+/**
+ * Use a single thumbnail derivative for every zoom level.
+ *
+ * The light table no longer swaps to a larger derivative when the column
+ * count is reduced: the browser scales the single thumbnail down, so an
+ * image is loaded only once. Existing views are migrated to the "large"
+ * style (the maximum zoom height is 480px) and the unused zoom style option
+ * is removed.
+ */
+function media_album_light_table_style_update_10001() {
+  $changed = [];
+  foreach (View::loadMultiple() as $view) {
+    $displays = $view->get('display');
+    $dirty = FALSE;
+    foreach ($displays as $display_id => $display) {
+      if (($display['display_options']['style']['type'] ?? '') !== 'media_album_light_table') {
+        continue;
+      }
+      $options = $display['display_options']['style']['options'] ?? [];
+      $current = $options['image_thumbnail_style'] ?? NULL;
+      // Only migrate the small defaults of older versions: any other style
+      // was picked on purpose.
+      if ($current === NULL || $current === '' || in_array($current, ['thumbnail', 'medium'], TRUE)) {
+        $displays[$display_id]['display_options']['style']['options']['image_thumbnail_style'] = 'large';
+        $dirty = TRUE;
+      }
+      if (isset($displays[$display_id]['display_options']['style']['options']['image_thumbnail_zoom_style'])) {
+        unset($displays[$display_id]['display_options']['style']['options']['image_thumbnail_zoom_style']);
+        $dirty = TRUE;
+      }
+    }
+    if ($dirty) {
+      $view->set('display', $displays);
+      $view->save();
+      $changed[] = $view->id();
+    }
+  }
+
+  return t('Light table views migrated to a single thumbnail derivative: @views', [
+    '@views' => $changed ? implode(', ', $changed) : t('none'),
+  ]);
+}

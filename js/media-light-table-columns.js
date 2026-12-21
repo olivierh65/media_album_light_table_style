@@ -169,11 +169,10 @@
     function applyGrid(grid, auto) {
       const effective = requested === null ? auto : Math.min(requested, auto);
 
-      // Use the larger derivative and fill the frame while the thumbnails
-      // are displayed bigger.
+      // Thumbnails are all loaded from the same derivative: the browser
+      // scales them to the frame, so zooming never triggers a new download.
       const zoomed = effective < auto;
       grid.classList.toggle("media-light-table-grid--zoomed", zoomed);
-      applyThumbnails(grid, zoomed);
 
       if (effective >= auto) {
         // Standard display: restore the CSS-driven auto-fill grid.
@@ -197,26 +196,6 @@
         DEFAULT_THUMB_HEIGHT * (auto / effective),
       );
       grid.style.setProperty("--mlt-thumb-height", height.toFixed(0) + "px");
-    }
-
-    /**
-     * Swaps thumbnails to the larger derivative while zoomed.
-     *
-     * The original source is remembered on first use so switching back to
-     * the standard display restores exactly the server-rendered URL.
-     * Off-screen images stay deferred by the native loading="lazy" attribute
-     * of the template, even when their src is changed here.
-     */
-    function applyThumbnails(grid, zoomed) {
-      grid.querySelectorAll("img[data-zoom-src]").forEach((img) => {
-        if (!img.dataset.autoSrc) {
-          img.dataset.autoSrc = img.getAttribute("src") || "";
-        }
-        const target = zoomed ? img.dataset.zoomSrc : img.dataset.autoSrc;
-        if (target && img.getAttribute("src") !== target) {
-          img.setAttribute("src", target);
-        }
-      });
     }
 
     /**

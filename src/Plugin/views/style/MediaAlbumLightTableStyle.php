@@ -153,10 +153,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
   protected function defineOptions() {
     $options = parent::defineOptions();
 
-    $options['image_thumbnail_style'] = ['default' => 'medium'];
-    // Larger derivative used when the column count control reduces the
-    // number of columns (thumbnails displayed bigger).
-    $options['image_thumbnail_zoom_style'] = ['default' => 'large'];
+    // Single derivative for every zoom level: the browser scales it down to
+    // the grid size, so changing the column count never re-downloads images.
+    $options['image_thumbnail_style'] = ['default' => 'large'];
     $options['columns'] = ['default' => 6];
     $options['gap'] = ['default' => '10px'];
     $options['justify'] = ['default' => 'flex-start'];
@@ -276,16 +275,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['image_thumbnail_style'] ?? $default_style,
       '#description' => $this->t('Select an image style to apply to the thumbnails.'),
       '#parents' => ['style_options', 'image_thumbnail_style'],
-    ];
-
-    $form['visu_params']['image_thumbnail_zoom_style'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Zoom thumbnail style'),
-      '#options' => $image_thumbnail_style,
-      '#empty_option' => $this->t('- Keep the thumbnail style -'),
-      '#default_value' => $this->options['image_thumbnail_zoom_style'] ?? (isset($image_styles['large']) ? 'large' : $default_style),
-      '#description' => $this->t('Image style used by the column count control when thumbnails are displayed bigger (fewer columns). Choose a larger style than the thumbnail style to keep them sharp.'),
-      '#parents' => ['style_options', 'image_thumbnail_zoom_style'],
     ];
 
     $form['visu_params']['justify'] = [
@@ -1487,18 +1476,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
 
     $thumbnail_style = $this->options['image_thumbnail_style'] ?? NULL;
 
-    // Larger derivative for the column count control: when the user
-    // reduces the number of columns, thumbnails are displayed bigger and
-    // the default derivative would stay small/blurry. Only used when the
-    // control is enabled and the zoom style actually exists.
-    $zoom_style = NULL;
-    if ($this->options['use_column_control'] ?? TRUE) {
-      $candidate = $this->options['image_thumbnail_zoom_style'] ?? 'large';
-      if ($candidate && $candidate !== $thumbnail_style && ImageStyle::load($candidate)) {
-        $zoom_style = $candidate;
-      }
-    }
-
     foreach ($rows as $index => $row) {
       $this->view->row_index = $index;
 
@@ -1528,10 +1505,6 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       $media_thumbnail = $this->getMediaThumbnail($media, $thumbnail_style);
       $media_info = $this->getMediaRowFullInfo($row, $thumbnail_style);
 
-      if ($zoom_style) {
-        $zoom_thumbnail = $this->getMediaThumbnail($media, $zoom_style);
-        $media_thumbnail['thumbnail_zoom_url'] = $zoom_thumbnail['thumbnail_url'] ?? NULL;
-      }
       if ($media_thumbnail || $media_info) {
         $link_access = $this->getLinkAccessInfo($row, $media, $nid);
         // Deferred-processing status (when the bundle carries the
