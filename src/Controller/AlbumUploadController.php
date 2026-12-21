@@ -358,6 +358,31 @@ class AlbumUploadController extends ControllerBase {
       }
     }
 
+    // Generate the light-table thumbnail from the local upload, before the
+    // original is pushed to S3: MediaSaver invokes the callback once the
+    // local file is final (EXIF rotation applied), so the derivative matches
+    // the stored original without a costly S3 read-back.
+    $before_store = NULL;
+    if ($bundle === self::IMAGE_BUNDLE
+      && \Drupal::hasService('media_album_av_common.derivative_placement')
+      && \Drupal::hasService('media_album_s3.derivative_generator')) {
+      $style = ImageStyle::load('medium');
+      if ($style) {
+        $derivative_uri = \Drupal::service('media_album_av_common.derivative_placement')
+          ->getDerivativeUri($style, $destination_uri, (int) $album->id());
+        $generator = \Drupal::service('media_album_s3.derivative_generator');
+        $before_store = function (string $local_path) use ($request, $style, $derivative_uri, $generator, $filename): void {
+          $this->progressPhase($request, 'thumbnail', (string) $this->t('Generating thumbnail…'));
+          if (!$generator->generateFromLocal($style, $local_path, $derivative_uri)) {
+            $this->logger->warning('Album upload: could not pre-generate thumbnail for @file at @dest.', [
+              '@file' => $filename,
+              '@dest' => $derivative_uri,
+            ]);
+          }
+        };
+      }
+    }
+
     // Full persistence pipeline: local EXIF rotation, copy to the album
     // scheme, Media creation. Thumbnail/EXIF/faststart are deferred to
     // the background worker when the bundle carries the processing-status
@@ -375,7 +400,8 @@ class AlbumUploadController extends ControllerBase {
       '',
       $fields,
       FALSE,
-      TRUE
+      TRUE,
+      $before_store
     );
 
     $media = $saved['media'] ?? NULL;
