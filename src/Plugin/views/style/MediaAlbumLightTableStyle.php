@@ -160,6 +160,9 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $options['responsive'] = ['default' => TRUE];
     // On-page control reducing the number of columns (bigger thumbnails).
     $options['use_column_control'] = ['default' => TRUE];
+    // Distance before the viewport at which thumbnails start loading
+    // (IntersectionObserver rootMargin, in pixels).
+    $options['lazy_load_threshold'] = ['default' => 200];
     $options['field_groups'] = ['default' => []];
     $options['show_ungrouped'] = ['default' => TRUE];
     $options['use_actions'] = ['default' => TRUE];
@@ -244,6 +247,17 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       '#default_value' => $this->options['gap'],
       '#description' => $this->t('CSS gap value (e.g., 20px, 1rem, 2em)'),
       '#parents' => ['style_options', 'gap'],
+    ];
+
+    $form['visu_params']['lazy_load_threshold'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Lazy loading threshold (px)'),
+      '#description' => $this->t('Distance before the viewport at which thumbnails start loading. 0 loads only the thumbnails actually visible.'),
+      '#default_value' => $this->options['lazy_load_threshold'] ?? 200,
+      '#min' => 0,
+      '#max' => 5000,
+      '#step' => 50,
+      '#parents' => ['style_options', 'lazy_load_threshold'],
     ];
 
     $form['visu_params']['justify'] = [
@@ -716,6 +730,12 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $build['#attached']['drupalSettings']['draggableFlexGrid'] = [
       'view_id' => $this->view->id(),
       'display_id' => $this->view->current_display,
+    ];
+
+    // Prefetch distance of the thumbnail lazy loader (see
+    // media-light-table-lazyload.js).
+    $build['#attached']['drupalSettings']['mediaLightTableLazyload'] = [
+      'threshold' => max(0, (int) ($this->options['lazy_load_threshold'] ?? 200)),
     ];
 
     // Pass available actions to drupalSettings.

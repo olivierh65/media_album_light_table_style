@@ -87,7 +87,7 @@
 						{# Paramètres de sécurité : le proxy S3 (/media/secure/) vérifie déjà l'accès par fid + itok ; s_t/s_id changent à chaque rendu et cassent le cache navigateur (rafale de téléchargements). #}
 						{% set security_query = ('/media/secure/' in thumbnail.thumbnail_url) ? 'm_id=' ~ infos.id : 's_t=' ~ s_token ~ '&s_id=' ~ s_id ~ '&n_id=' ~ n_id ~ '&m_id=' ~ infos.id %}
 						{% set url_sep = (thumbnail.thumbnail_url|split('?')|length > 1) ? '&' : '?' %}
-						<img src="{{ thumbnail.thumbnail_url }}{{ url_sep }}{{ security_query }}" loading="lazy" alt="{{ image_alt }}" title="{{ infos.label }} ({{ 'ID' }}: {{ infos.id }})" width="{{ thumbnail.thumbnail_width }}" height="{{ thumbnail.thumbnail_height }}" class="media-album-av-thumbnail draggable-flexgrid__image media-light-table-image"/>
+						<img data-src="{{ thumbnail.thumbnail_url }}{{ url_sep }}{{ security_query }}" alt="{{ image_alt }}" title="{{ infos.label }} ({{ 'ID' }}: {{ infos.id }})" width="{{ thumbnail.thumbnail_width }}" height="{{ thumbnail.thumbnail_height }}" class="media-album-av-thumbnail draggable-flexgrid__image media-light-table-image"/>
 					</span>
 				</div>
 			</div>

@@ -31,12 +31,19 @@ media-light-table:
     js/media-light-table-upload.js: {}
     js/media-light-table-add-existing.js: {}
     js/media-light-table-description.js: {}
+    js/media-light-table-lazyload.js: {}
   dependencies:
     - core/drupal
     - core/once
     - core/drupal.autocomplete
     - media_album_av_common/sortablejs
     - media_album_av_common/media_upload_dropzone
+    - media_album_light_table_style/vanilla-lazyload
+
+vanilla-lazyload:
+  version: 19.2.0
+  js:
+    https://cdn.jsdelivr.net/npm/vanilla-lazyload@19.2.0/dist/lazyload.min.js: { type: external, minified: true }
 
 media-light-table-actions:
   version: 1.2
