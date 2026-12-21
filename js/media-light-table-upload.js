@@ -99,6 +99,7 @@
           maxPhotoSize: settings.max_photo_size || 50,
           maxVideoSize: settings.max_video_size || 250,
           acceptedFiles: settings.accepted_files || "image/*,video/*",
+          chunkSize: settings.chunk_size,
           duplicateCheckUrl: container.getAttribute("data-check-url"),
           duplicateData: function (file) {
             return {

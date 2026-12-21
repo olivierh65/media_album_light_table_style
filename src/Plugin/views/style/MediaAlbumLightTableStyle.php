@@ -1301,11 +1301,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     }
     catch (\Throwable) {
     }
+    $chunk_mb = (int) (\Drupal::config('media_album_av.settings')->get('upload_chunk_size_mb') ?? 2);
+    $chunk_mb = max(1, min(64, $chunk_mb));
     return [
       'max_photo_size' => $max_photo,
       'max_video_size' => $max_video,
       'max_file_size' => max($max_photo, $max_video),
       'accepted_files' => 'image/*,video/*',
+      'chunk_size' => $chunk_mb * 1024 * 1024,
     ];
   }
 
