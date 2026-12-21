@@ -204,6 +204,8 @@
      *
      * The original source is remembered on first use so switching back to
      * the standard display restores exactly the server-rendered URL.
+     * Off-screen images stay deferred by the native loading="lazy" attribute
+     * of the template, even when their src is changed here.
      */
     function applyThumbnails(grid, zoomed) {
       grid.querySelectorAll("img[data-zoom-src]").forEach((img) => {
