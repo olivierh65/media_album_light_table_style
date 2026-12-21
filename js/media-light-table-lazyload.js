@@ -30,7 +30,7 @@
    *
    * @type {number}
    */
-  let maxConcurrent = 5;
+  let maxConcurrent = 10;
 
   /**
    * Number of downloads currently active.
@@ -54,9 +54,12 @@
   const queued = new Set();
 
   /**
-   * Preloader image of each active download.
+   * Active download of each element.
    *
-   * @type {Map<HTMLImageElement, HTMLImageElement>}
+   * Each entry is {preloader, settled}: settled guarantees the slot is
+   * released exactly once, whether the download completes or is aborted.
+   *
+   * @type {Map<HTMLImageElement, {preloader: HTMLImageElement, settled: boolean}>}
    */
   const inFlight = new Map();
 
@@ -66,6 +69,16 @@
    * @type {WeakMap<HTMLImageElement, number>}
    */
   const retries = new WeakMap();
+
+  /**
+   * Delay before a queued download starts.
+   *
+   * Images that leave the viewport right away (fast scrolling) are removed
+   * from the queue by cancel() before any request is sent.
+   *
+   * @type {number}
+   */
+  const START_DELAY = 150;
 
   /**
    * Queues a thumbnail and starts it when a slot is free.
@@ -79,7 +92,7 @@
     }
     queued.add(el);
     queue.push(el);
-    drain();
+    setTimeout(drain, START_DELAY);
   }
 
   /**
@@ -96,12 +109,19 @@
         queue.splice(index, 1);
       }
     }
-    const preloader = inFlight.get(el);
-    if (preloader) {
-      // Aborts the pending download: nothing was displayed yet.
-      preloader.src = "";
+    const entry = inFlight.get(el);
+    if (entry) {
+      // Aborts the pending download: nothing was displayed yet. Detach the
+      // handlers first, otherwise the abort triggers onerror and releases
+      // the slot a second time (which allowed more downloads than allowed).
+      entry.preloader.onload = null;
+      entry.preloader.onerror = null;
+      entry.preloader.src = "";
       inFlight.delete(el);
-      active = Math.max(0, active - 1);
+      if (!entry.settled) {
+        entry.settled = true;
+        active = Math.max(0, active - 1);
+      }
       drain();
     }
   }
@@ -116,19 +136,39 @@
     const src = el.dataset.src;
     active++;
     const preloader = new Image();
-    inFlight.set(el, preloader);
+    const entry = { preloader: preloader, settled: false };
+    inFlight.set(el, entry);
+
+    /**
+     * Releases the download slot exactly once.
+     *
+     * @return {boolean}
+     *   TRUE for the first call, FALSE for any later one.
+     */
+    const settle = () => {
+      if (entry.settled) {
+        return false;
+      }
+      entry.settled = true;
+      active = Math.max(0, active - 1);
+      return true;
+    };
 
     preloader.onload = () => {
+      if (!settle()) {
+        return;
+      }
       inFlight.delete(el);
       el.src = src;
       el.classList.add("media-light-table-image--loaded");
-      active = Math.max(0, active - 1);
       drain();
     };
 
     preloader.onerror = () => {
+      if (!settle()) {
+        return;
+      }
       inFlight.delete(el);
-      active = Math.max(0, active - 1);
       el.classList.add("media-light-table-image--error");
 
       const tries = (retries.get(el) ?? 0) + 1;
@@ -176,8 +216,8 @@
     }
 
     const config = settings?.mediaLightTableLazyload ?? {};
-    const threshold = Number.parseInt(config.threshold ?? 200, 10);
-    const concurrent = Number.parseInt(config.maxConcurrent ?? 5, 10);
+    const threshold = Number.parseInt(config.threshold ?? 1200, 10);
+    const concurrent = Number.parseInt(config.maxConcurrent ?? 10, 10);
     maxConcurrent =
       Number.isFinite(concurrent) && concurrent > 0 ? concurrent : 5;
 
@@ -195,7 +235,7 @@
       data_src: "mlt-src",
       data_srcset: "mlt-srcset",
       data_sizes: "mlt-sizes",
-      threshold: Number.isFinite(threshold) ? threshold : 200,
+      threshold: Number.isFinite(threshold) ? threshold : 1200,
       // Leaving the viewport is handled by cancel() through callback_exit.
       cancel_on_exit: false,
       callback_enter: (el) => enqueue(el),
@@ -225,12 +265,11 @@
       return;
     }
     instance.update();
-    // Drop downloads of elements removed by the refresh.
+    // Drop downloads of elements removed by the refresh (cancel() drains).
     Array.from(inFlight.keys()).forEach((el) => {
       if (!el.isConnected) {
         cancel(el);
       }
     });
-    drain();
   };
 })(Drupal, once);
