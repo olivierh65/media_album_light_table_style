@@ -17,7 +17,9 @@
   // (see media-light-table.css); these are only fallbacks.
   const DEFAULT_MIN_ITEM = 190;
   const DEFAULT_THUMB_HEIGHT = 150;
-  const MAX_THUMB_HEIGHT = 600;
+  // Matches the largest derivative offered by default ("large", 480px):
+  // beyond that the image would only be upscaled.
+  const MAX_THUMB_HEIGHT = 480;
 
   const gridSelector =
     "." +
@@ -135,6 +137,12 @@
     function applyGrid(grid, auto) {
       const effective = requested === null ? auto : Math.min(requested, auto);
 
+      // Use the larger derivative and fill the frame while the thumbnails
+      // are displayed bigger.
+      const zoomed = effective < auto;
+      grid.classList.toggle("media-light-table-grid--zoomed", zoomed);
+      applyThumbnails(grid, zoomed);
+
       if (effective >= auto) {
         // Standard display: restore the CSS-driven auto-fill grid.
         grid.style.removeProperty("--mlt-item-min");
@@ -157,6 +165,24 @@
         DEFAULT_THUMB_HEIGHT * (auto / effective),
       );
       grid.style.setProperty("--mlt-thumb-height", height.toFixed(0) + "px");
+    }
+
+    /**
+     * Swaps thumbnails to the larger derivative while zoomed.
+     *
+     * The original source is remembered on first use so switching back to
+     * the standard display restores exactly the server-rendered URL.
+     */
+    function applyThumbnails(grid, zoomed) {
+      grid.querySelectorAll("img[data-zoom-src]").forEach((img) => {
+        if (!img.dataset.autoSrc) {
+          img.dataset.autoSrc = img.getAttribute("src") || "";
+        }
+        const target = zoomed ? img.dataset.zoomSrc : img.dataset.autoSrc;
+        if (target && img.getAttribute("src") !== target) {
+          img.setAttribute("src", target);
+        }
+      });
     }
 
     /**
