@@ -365,12 +365,12 @@ class AlbumUploadController extends ControllerBase {
     $before_store = NULL;
     if ($bundle === self::IMAGE_BUNDLE
       && \Drupal::hasService('media_album_av_common.derivative_placement')
-      && \Drupal::hasService('media_album_s3.derivative_generator')) {
+      && \Drupal::hasService('media_album_av.derivative_generator')) {
       $style = ImageStyle::load('medium');
       if ($style) {
         $derivative_uri = \Drupal::service('media_album_av_common.derivative_placement')
           ->getDerivativeUri($style, $destination_uri, (int) $album->id());
-        $generator = \Drupal::service('media_album_s3.derivative_generator');
+        $generator = \Drupal::service('media_album_av.derivative_generator');
         $before_store = function (string $local_path) use ($request, $style, $derivative_uri, $generator, $filename): void {
           $this->progressPhase($request, 'thumbnail', (string) $this->t('Generating thumbnail…'));
           if (!$generator->generateFromLocal($style, $local_path, $derivative_uri)) {
@@ -733,15 +733,14 @@ class AlbumUploadController extends ControllerBase {
    *
    * Best effort: the secure style proxy generates on demand anyway, so a
    * failure here is only logged and never fails the upload. Uses the
-   * media_album_s3 derivative services when available, with the album
-   * id so the local/S3 thumbnail placement matches the album policy
-   * (the file->album lookup cache may not know the new file yet).
+   * media_album_av derivative services, with the album id so the
+   * local/S3 thumbnail placement matches the album policy (the
+   * file->album lookup cache may not know the new file yet).
    */
   protected function generateThumbnailDerivative(Media $media, NodeInterface $album): void {
     try {
-      if (!$this->moduleHandler()->moduleExists('media_album_s3')
-        || !\Drupal::hasService('media_album_s3.thumbnail_storage')
-        || !\Drupal::hasService('media_album_s3.derivative_generator')) {
+      if (!\Drupal::hasService('media_album_av_common.derivative_placement')
+        || !\Drupal::hasService('media_album_av.derivative_generator')) {
         return;
       }
       $source_field = $media->getSource()->getConfiguration()['source_field'] ?? NULL;
@@ -757,9 +756,9 @@ class AlbumUploadController extends ControllerBase {
       if (!$style || !$style->supportsUri($source_uri)) {
         return;
       }
-      $thumbnail_storage = \Drupal::service('media_album_s3.thumbnail_storage');
-      $derivative_generator = \Drupal::service('media_album_s3.derivative_generator');
-      $derivative_uri = $thumbnail_storage->getDerivativeUri($style, $source_uri, (int) $album->id());
+      $derivative_placement = \Drupal::service('media_album_av_common.derivative_placement');
+      $derivative_generator = \Drupal::service('media_album_av.derivative_generator');
+      $derivative_uri = $derivative_placement->getDerivativeUri($style, $source_uri, (int) $album->id());
       if ($derivative_generator->generate($style, $source_uri, $derivative_uri)) {
         $derivative_generator->waitForFile($derivative_uri);
       }
