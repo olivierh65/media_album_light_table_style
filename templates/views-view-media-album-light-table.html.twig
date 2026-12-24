@@ -43,15 +43,15 @@
 			</div>
 			{% endif %}
 			{# Per-album access roles: button opens the roles modal. Badge when restricted. #}
-			{% set link_access = media_item.link_access|default({'roles': [], 'users_count': 0, 'in_gallery': true, 'has_restriction': false}) %}
+			{% set link_access = media_item.link_access|default({'roles': [], 'users_count': 0, 'in_gallery': true, 'visu_public': false, 'has_restriction': false}) %}
 			{% if n_id %}
-			<div class="media-light-table-roles-trigger draggable-flexgrid__menu-button{% if link_access.has_restriction %} has-restriction{% endif %}" role="button" tabindex="0" title="{{ 'Album access rights'|t }}{% if link_access.roles|length %} : {{ link_access.roles|join(', ') }}{% endif %}" aria-label="{{ 'Album access rights'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
+			<div class="media-light-table-roles-trigger draggable-flexgrid__menu-button{% if link_access.has_restriction %} has-restriction{% endif %}{% if link_access.visu_public %} is-public{% endif %}" role="button" tabindex="0" title="{% if link_access.visu_public %}{{ 'Public in this album'|t }}{% else %}{{ 'Album access rights'|t }}{% if link_access.roles|length %} : {{ link_access.roles|join(', ') }}{% endif %}{% endif %}" aria-label="{{ 'Album access rights'|t }}" data-media-id="{{ infos.id }}" data-album-id="{{ n_id }}">
 				<svg class="roles-lock-icon" width="1.8rem" height="1.8rem" viewbox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<rect x="7" y="14" width="18" height="12" rx="2"/>
 					<path d="M11 14v-3a5 5 0 0 1 10 0v3"/>
 				</svg>
-				{% if link_access.has_restriction %}
-				<span class="media-light-table-roles-badge" title="{{ 'Restricted in this album'|t }}">{% if link_access.roles|length %}{{ link_access.roles|length }}{% else %}!{% endif %}</span>
+				{% if link_access.has_restriction or link_access.visu_public %}
+				<span class="media-light-table-roles-badge" title="{% if link_access.visu_public %}{{ 'Public in this album'|t }}{% else %}{{ 'Restricted in this album'|t }}{% endif %}">{% if link_access.visu_public %}P{% elseif link_access.roles|length %}{{ link_access.roles|length }}{% else %}!{% endif %}</span>
 				{% endif %}
 			</div>
 			{% endif %}
