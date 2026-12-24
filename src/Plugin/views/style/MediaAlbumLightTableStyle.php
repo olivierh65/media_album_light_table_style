@@ -1735,13 +1735,14 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    *
    * @return array
    *   Keys: roles (string[]), users_count (int), in_gallery (bool),
-   *   has_restriction (bool).
+   *   visu_public (bool), has_restriction (bool).
    */
   protected function getLinkAccessInfo($row, $media, $nid = NULL): array {
     $info = [
       'roles' => [],
       'users_count' => 0,
       'in_gallery' => TRUE,
+      'visu_public' => FALSE,
       'has_restriction' => FALSE,
     ];
     $mid = (int) $media->id();
@@ -1766,10 +1767,13 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
         if (method_exists($item, 'isInAlbumGallery')) {
           $info['in_gallery'] = $item->isInAlbumGallery();
         }
+        if (method_exists($item, 'isVisuPublic')) {
+          $info['visu_public'] = $item->isVisuPublic();
+        }
         break;
       }
     }
-    $info['has_restriction'] = !empty($info['roles']) || $info['users_count'] > 0 || !$info['in_gallery'];
+    $info['has_restriction'] = !$info['visu_public'] && (!empty($info['roles']) || $info['users_count'] > 0 || !$info['in_gallery']);
     return $info;
   }
 
@@ -1818,8 +1822,8 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
    *   The view row containing media access data.
    *
    * @return array
-   *   An array with 'roles', 'users' and 'gallery' keys holding the raw
-   *   column values (or NULL when the column is absent from the row).
+   *   An array with 'roles', 'users', 'gallery' and 'public' keys holding
+   *   the raw column values (or NULL when the column is absent from the row).
    */
   protected function getRowAccessData($row): array {
     $prefix = 'media_field_data_node__field_media_album_av_media_';
@@ -1827,6 +1831,7 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
       'roles' => $row->{$prefix . 'allowed_roles'} ?? NULL,
       'users' => $row->{$prefix . 'allowed_users'} ?? NULL,
       'gallery' => $row->{$prefix . 'in_album_gallery'} ?? NULL,
+      'public' => $row->{$prefix . 'visu_public'} ?? NULL,
     ];
   }
 
@@ -1834,12 +1839,19 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
     $account = \Drupal::currentUser();
 
     $access = $this->getRowAccessData($row);
+    $item = $this->getAlbumMediaItemFromRow($row);
+    $visu_public = $access['public'];
+    if ($visu_public === NULL && $item && method_exists($item, 'isVisuPublic')) {
+      $visu_public = $item->isVisuPublic() ? 1 : 0;
+    }
+    if ($visu_public !== NULL && $visu_public !== '' && (bool) $visu_public) {
+      return TRUE;
+    }
 
     if ($access['roles'] !== NULL || $access['users'] !== NULL) {
       return $this->checkAccessValues($access['roles'], $access['users'], $account);
     }
 
-    $item = $this->getAlbumMediaItemFromRow($row);
     if ($item && method_exists($item, 'access')) {
       return $item->access($account);
     }
@@ -1861,27 +1873,30 @@ class MediaAlbumLightTableStyle extends StylePluginBase {
 
     // 1. Fast path: access columns selected directly in the view row.
     $access = $this->getRowAccessData($row);
+    $item = $this->getAlbumMediaItemFromRow($row);
+
+    $in_gallery = $access['gallery'];
+    if (($in_gallery === NULL || $in_gallery === '') && $item && method_exists($item, 'isInAlbumGallery')) {
+      $in_gallery = $item->isInAlbumGallery() ? 1 : 0;
+    }
+    if ($in_gallery !== NULL && $in_gallery !== '' && !(bool) $in_gallery) {
+      return FALSE;
+    }
+
+    $visu_public = $access['public'];
+    if ($visu_public === NULL && $item && method_exists($item, 'isVisuPublic')) {
+      $visu_public = $item->isVisuPublic() ? 1 : 0;
+    }
+    if ($visu_public !== NULL && $visu_public !== '' && (bool) $visu_public) {
+      return TRUE;
+    }
 
     if ($access['roles'] !== NULL || $access['users'] !== NULL || $access['gallery'] !== NULL) {
-      // Per-album gallery flag: 0 = hidden in this album.
-      if ($access['gallery'] !== NULL && $access['gallery'] !== '' && !(bool) $access['gallery']) {
-        return FALSE;
-      }
       return $this->checkAccessValues($access['roles'], $access['users'], $account);
     }
 
-    // 2. Fallback: read the field item from the parent entity.
-    // The row carries the mid via the relationship join; match it against
-    // the album's field_media_album_av_media items.
-    $item = $this->getAlbumMediaItemFromRow($row);
-    if ($item) {
-      if (method_exists($item, 'isInAlbumGallery') && !$item->isInAlbumGallery()) {
-        return FALSE;
-      }
-      if (method_exists($item, 'access')) {
-        return $item->access($account);
-      }
-      // Legacy entity_reference item without access columns: public.
+    if ($item && method_exists($item, 'access')) {
+      return $item->access($account);
     }
 
     // No restriction found: public by default.

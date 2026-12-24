@@ -601,7 +601,7 @@ class MediaActionController extends ControllerBase {
       return new JsonResponse(['success' => FALSE, 'message' => 'Album not found or access denied.'], 404);
     }
 
-    $current = ['allowed_roles' => [], 'allowed_users' => [], 'in_album_gallery' => TRUE, 'found' => FALSE];
+    $current = ['allowed_roles' => [], 'allowed_users' => [], 'in_album_gallery' => TRUE, 'visu_public' => FALSE, 'found' => FALSE];
     if ($album->hasField('field_media_album_av_media')) {
       foreach ($album->get('field_media_album_av_media') as $item) {
         if ((int) ($item->target_id ?? 0) === $media_id) {
@@ -614,6 +614,12 @@ class MediaActionController extends ControllerBase {
           }
           if (method_exists($item, 'isInAlbumGallery')) {
             $current['in_album_gallery'] = $item->isInAlbumGallery();
+          }
+          if (method_exists($item, 'isVisuPublic')) {
+            $current['visu_public'] = $item->isVisuPublic();
+          }
+          elseif (isset($item->visu_public)) {
+            $current['visu_public'] = (bool) $item->visu_public;
           }
           break;
         }
@@ -638,6 +644,7 @@ class MediaActionController extends ControllerBase {
       'allowed_roles' => $current['allowed_roles'],
       'allowed_users' => $current['allowed_users'],
       'in_album_gallery' => $current['in_album_gallery'],
+      'visu_public' => $current['visu_public'],
       'roles' => $roles,
     ]);
   }
@@ -646,7 +653,7 @@ class MediaActionController extends ControllerBase {
    * Save per-album access rights for a media.
    *
    * Expects JSON or form-encoded: album_id, allowed_roles[], allowed_users[],
-   * in_album_gallery (bool-ish, optional).
+   * in_album_gallery (bool-ish, optional), visu_public (bool-ish, optional).
    */
   public function setMediaAccess(int $media_id, Request $request) {
     if ($this->currentUser()->isAnonymous()) {
@@ -691,6 +698,11 @@ class MediaActionController extends ControllerBase {
       ? filter_var($request->request->get('in_album_gallery'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
       : NULL;
 
+    $has_visu_public = $request->request->has('visu_public');
+    $visu_public = $has_visu_public
+      ? filter_var($request->request->get('visu_public'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+      : NULL;
+
     try {
       $found = FALSE;
       foreach ($album->get('field_media_album_av_media') as $item) {
@@ -713,6 +725,14 @@ class MediaActionController extends ControllerBase {
             }
             else {
               $item->set('in_album_gallery', $in_gallery ? 1 : 0);
+            }
+          }
+          if ($visu_public !== NULL) {
+            if (method_exists($item, 'setVisuPublic')) {
+              $item->setVisuPublic($visu_public);
+            }
+            else {
+              $item->set('visu_public', $visu_public ? 1 : NULL);
             }
           }
           $found = TRUE;
@@ -740,6 +760,7 @@ class MediaActionController extends ControllerBase {
       'allowed_roles' => $allowed_roles,
       'allowed_users' => $allowed_users,
       'in_album_gallery' => $in_gallery,
+      'visu_public' => $visu_public,
     ]);
   }
 

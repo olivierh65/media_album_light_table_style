@@ -14,6 +14,18 @@
   stroke: currentColor;
 }
 
+.media-light-table-roles-trigger.is-public {
+  color: #1a7f37;
+}
+
+.media-light-table-roles-trigger.is-public .roles-lock-icon {
+  stroke: currentColor;
+}
+
+.media-light-table-roles-trigger.is-public .media-light-table-roles-badge {
+  background: #1a7f37;
+}
+
 .media-light-table-roles-badge {
   position: absolute;
   top: -0.35rem;
@@ -61,7 +73,8 @@
   font-size: 1.1rem;
 }
 
-.media-light-table-roles-gallery {
+.media-light-table-roles-gallery,
+.media-light-table-roles-public {
   display: flex;
   gap: 0.5rem;
   align-items: center;

@@ -77,6 +77,7 @@
       .join('');
 
     var galleryChecked = data.in_album_gallery !== false ? ' checked' : '';
+    var publicChecked = data.visu_public ? ' checked' : '';
 
     dialog.innerHTML =
       '<div class="media-light-table-roles-backdrop"></div>' +
@@ -88,6 +89,10 @@
       '<label class="media-light-table-roles-gallery">' +
       '<input type="checkbox" name="in_album_gallery" value="1"' + galleryChecked + '> ' +
       '<span>' + Drupal.t('Show in this album gallery') + '</span>' +
+      '</label>' +
+      '<label class="media-light-table-roles-public">' +
+      '<input type="checkbox" name="visu_public" value="1"' + publicChecked + '> ' +
+      '<span>' + Drupal.t('Publicly visible (including anonymous) — album access still required') + '</span>' +
       '</label>' +
       '<fieldset class="media-light-table-roles-list"><legend>' + Drupal.t('Allowed roles') + '</legend>' +
       (rolesHtml || '<p>' + Drupal.t('No roles available.') + '</p>') +
@@ -127,6 +132,8 @@
       });
       var galleryCb = dialog.querySelector('input[name="in_album_gallery"]');
       formData.append('in_album_gallery', galleryCb && galleryCb.checked ? '1' : '0');
+      var publicCb = dialog.querySelector('input[name="visu_public"]');
+      formData.append('visu_public', publicCb && publicCb.checked ? '1' : '0');
 
       fetch('/media-light-table/media-access/' + data.media_id, {
         method: 'POST',
@@ -164,17 +171,19 @@
 
   function updateBadge(button, result) {
     var roles = result.allowed_roles || [];
-    var hasRestriction = roles.length > 0 || result.in_album_gallery === false;
+    var isPublic = !!result.visu_public;
+    var hasRestriction = !isPublic && (roles.length > 0 || result.in_album_gallery === false);
     button.classList.toggle('has-restriction', !!hasRestriction);
+    button.classList.toggle('is-public', isPublic);
     var badge = button.querySelector('.media-light-table-roles-badge');
-    if (hasRestriction) {
+    if (isPublic || hasRestriction) {
       if (!badge) {
         badge = document.createElement('span');
         badge.className = 'media-light-table-roles-badge';
         button.appendChild(badge);
       }
-      badge.textContent = roles.length > 0 ? String(roles.length) : '!';
-      badge.setAttribute('title', Drupal.t('Restricted in this album'));
+      badge.textContent = isPublic ? 'P' : (roles.length > 0 ? String(roles.length) : '!');
+      badge.setAttribute('title', isPublic ? Drupal.t('Public in this album') : Drupal.t('Restricted in this album'));
     }
     else if (badge) {
       badge.remove();
